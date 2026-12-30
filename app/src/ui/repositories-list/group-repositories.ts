@@ -17,6 +17,10 @@ import { assertNever } from '../../lib/fatal-error'
 import { isGHE, isGHES } from '../../lib/endpoint-capabilities'
 import { Owner } from '../../models/owner'
 import { IAccountIdentity } from '../../models/account'
+import {
+  DEFAULT_RECENT_REPOSITORIES_SORT_ORDER,
+  RecentRepositoriesSortOrder,
+} from '../../models/recent-repositories-sort-order'
 
 export type RepositoryListGroup = (
   | {
@@ -171,14 +175,19 @@ export function groupRepositories(
   repositories: ReadonlyArray<Repositoryish>,
   localRepositoryStateLookup: ReadonlyMap<number, ILocalRepositoryState>,
   recentRepositories: ReadonlyArray<number>,
-  accounts: ReadonlyArray<IAccountIdentity> = []
+  accounts: ReadonlyArray<IAccountIdentity> = [],
+  recentRepositoriesSortOrder: RecentRepositoriesSortOrder = DEFAULT_RECENT_REPOSITORIES_SORT_ORDER
 ): ReadonlyArray<IFilterListGroup<IRepositoryListItem, RepositoryListGroup>> {
   const groups = collectRepositoryGroups(
     repositories,
     recentRepositories,
     accounts
   )
-  return toRepositoryListGroups(groups, localRepositoryStateLookup)
+  const recentOrder =
+    recentRepositoriesSortOrder === RecentRepositoriesSortOrder.LastCommit
+      ? new Map(recentRepositories.map((id, index) => [id, index]))
+      : null
+  return toRepositoryListGroups(groups, localRepositoryStateLookup, recentOrder)
 }
 
 /** Returns the repositories included when grouping the repository list. */
@@ -269,7 +278,8 @@ function compareRepositoryGroups(
 
 function toRepositoryListGroups(
   groups: Map<string, RepoGroupItem>,
-  localRepositoryStateLookup: ReadonlyMap<number, ILocalRepositoryState>
+  localRepositoryStateLookup: ReadonlyMap<number, ILocalRepositoryState>,
+  recentOrder: ReadonlyMap<number, number> | null
 ) {
   return Array.from(groups)
     .sort(([xKey, x], [yKey, y]) =>
@@ -281,7 +291,8 @@ function toRepositoryListGroups(
         group,
         repos,
         localRepositoryStateLookup,
-        groups
+        groups,
+        group.kind === 'recent' ? recentOrder : null
       ),
     }))
 }
@@ -295,7 +306,9 @@ const toSortedListItems = (
   group: RepositoryListGroup,
   repositories: ReadonlyArray<Repositoryish>,
   localRepositoryStateLookup: ReadonlyMap<number, ILocalRepositoryState>,
-  groups: Map<string, RepoGroupItem>
+  groups: Map<string, RepoGroupItem>,
+  /** The position of each repository by id, or null to sort alphabetically */
+  order: ReadonlyMap<number, number> | null
 ): IRepositoryListItem[] => {
   const groupNames = new Map<string, number>()
   const allNames = new Map<string, number>()
@@ -350,7 +363,9 @@ const toSortedListItems = (
       }
     })
     .sort(({ repository: x }, { repository: y }) =>
-      caseInsensitiveCompare(getDisplayTitle(x), getDisplayTitle(y))
+      order !== null
+        ? compare(order.get(x.id), order.get(y.id))
+        : caseInsensitiveCompare(getDisplayTitle(x), getDisplayTitle(y))
     )
     .flatMap(item => [
       item,

@@ -6,6 +6,7 @@ import {
 } from '../../src/ui/repositories-list/group-repositories'
 import { Repository, ILocalRepositoryState } from '../../src/models/repository'
 import { CloningRepository } from '../../src/models/cloning-repository'
+import { RecentRepositoriesSortOrder } from '../../src/models/recent-repositories-sort-order'
 import { gitHubRepoFixture } from '../helpers/github-repo-builder'
 
 describe('repository list grouping', () => {
@@ -239,6 +240,86 @@ describe('repository list grouping', () => {
       ]
     )
     assert.strictEqual(getGroupKey(grouped[0].identifier), '0:recent')
+  })
+
+  describe('recent repositories sort order', () => {
+    const names = ['h', 'g', 'f', 'e', 'd', 'c', 'b', 'a']
+    const repositories = names.map(
+      (name, index) => new Repository(name, index + 1, null, false)
+    )
+    // The ids of d, a and g, which isn't alphabetical
+    const recent = [5, 8, 2]
+    const getPaths = (groups: ReturnType<typeof groupRepositories>) =>
+      groups.map(g =>
+        g.items.map(({ repository, worktree }) =>
+          worktree?.type === 'linked' ? worktree.path : repository.path
+        )
+      )
+
+    it('sorts the recent group alphabetically by default', () => {
+      const expected = [['a', 'd', 'g'], [...names].reverse()]
+
+      assert.deepStrictEqual(
+        getPaths(groupRepositories(repositories, cache, recent)),
+        expected
+      )
+      assert.deepStrictEqual(
+        getPaths(
+          groupRepositories(
+            repositories,
+            cache,
+            recent,
+            [],
+            RecentRepositoriesSortOrder.Default
+          )
+        ),
+        expected
+      )
+    })
+
+    it('only sorts the recent group by the given order for the last commit', () => {
+      const grouped = groupRepositories(
+        repositories,
+        cache,
+        recent,
+        [],
+        RecentRepositoriesSortOrder.LastCommit
+      )
+
+      assert.deepStrictEqual(getPaths(grouped), [
+        ['d', 'a', 'g'],
+        [...names].reverse(),
+      ])
+    })
+
+    it('keeps linked worktrees below their repository for the last commit', () => {
+      const worktree = {
+        head: 'abc123',
+        branch: 'refs/heads/main',
+        isDetached: false,
+        isLocked: false,
+        isPrunable: false,
+      }
+      const state: ILocalRepositoryState = {
+        aheadBehind: null,
+        changedFilesCount: 0,
+        branchName: null,
+        defaultBranchName: null,
+        worktrees: [
+          { ...worktree, path: 'd', type: 'main' },
+          { ...worktree, path: 'z-linked', type: 'linked' },
+        ],
+      }
+      const grouped = groupRepositories(
+        repositories,
+        new Map([[5, state]]),
+        recent,
+        [],
+        RecentRepositoriesSortOrder.LastCommit
+      )
+
+      assert.deepStrictEqual(getPaths(grouped)[0], ['d', 'z-linked', 'a', 'g'])
+    })
   })
 
   it('groups repositories by owners/Enterprise/Other', () => {
