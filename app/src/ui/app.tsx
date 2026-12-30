@@ -726,6 +726,11 @@ export class App extends React.Component<IAppProps, IAppState> {
       return
     }
 
+    // Fork builds are published without an update feed
+    if (__UPDATES_URL__ === '') {
+      return
+    }
+
     if (inBackground && !getAutoInstallUpdates()) {
       return
     }

@@ -162,6 +162,10 @@ export function getUpdatesURL() {
   if (process.platform !== 'win32') {
     return ''
   }
+  // Fork builds must not be replaced by the official releases
+  if (process.env.DESKTOP_DISABLE_UPDATES === '1') {
+    return ''
+  }
   return `https://updates.desktop-plus.org/win/${getDistArchitecture()}/`
 }
 

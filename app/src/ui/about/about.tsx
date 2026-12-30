@@ -102,7 +102,7 @@ export class About extends React.Component<IAboutProps> {
   }
 
   private renderUpdateButton() {
-    if (!this.canCheckForUpdates) {
+    if (!this.canCheckForUpdates || __UPDATES_URL__ === '') {
       return null
     }
 
