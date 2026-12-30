@@ -1,5 +1,5 @@
 import assert from 'node:assert'
-import { after, before, describe, it, mock } from 'node:test'
+import { after, before, describe, it, mock, TestContext } from 'node:test'
 import type { AppStore } from '../../../src/lib/stores/app-store'
 import type { TestStatsDatabase } from '../../helpers/databases/test-stats-database'
 import {
@@ -9,6 +9,8 @@ import {
 } from '../../../src/models/status'
 import { DiffSelection, DiffSelectionType } from '../../../src/models/diff'
 import type { WorktreeEntry } from '../../../src/models/worktree'
+import type { Repository as RepositoryModel } from '../../../src/models/repository'
+import { RecentRepositoriesSortOrder } from '../../../src/models/recent-repositories-sort-order'
 import { writeFile } from 'fs/promises'
 import { join } from 'path'
 
@@ -313,6 +315,120 @@ describe('AppStore repository indicators', () => {
       appStore['localRepositoryStateLookup'].get(repository.id)?.worktrees,
       []
     )
+  })
+
+  describe('recent repositories sorted by last commit', () => {
+    const recentIds = () => appStore.getState().recentRepositories
+
+    async function setup(t: TestContext) {
+      const { setupEmptyRepository } = await import(
+        '../../helpers/repositories'
+      )
+      const { Default } = RecentRepositoriesSortOrder
+      const create = async (id: number, date: number) => {
+        const { path } = await setupEmptyRepository(t)
+        const repository = new Repository(path, id, null, false)
+        await commitAt(repository, date)
+        return repository
+      }
+      const older = await create(101, 1500000000)
+      const newer = await create(102, 1600000000)
+
+      appStore['selectedRepository'] = null
+      appStore['setRepositories']([older, newer])
+      appStore['recentRepositories'] = [older.id]
+      appStore['updateDisplayedRecentRepositories']()
+
+      t.after(async () => {
+        await appStore._setRecentRepositoriesSortOrder(Default)
+        appStore['setRepositories']([])
+        appStore['recentRepositories'] = []
+        appStore['updateDisplayedRecentRepositories']()
+      })
+      return { older, newer }
+    }
+
+    async function commitAt(repository: RepositoryModel, date: number) {
+      const { exec } = await import('dugite')
+      const result = await exec(
+        ['commit', '--allow-empty', '-m', 'commit'],
+        repository.path,
+        { env: { GIT_COMMITTER_DATE: `${date} +0000` } }
+      )
+      assert.strictEqual(result.exitCode, 0)
+    }
+
+    async function waitFor(condition: () => boolean) {
+      for (let i = 0; i < 200 && !condition(); i++) {
+        await new Promise(resolve => setTimeout(resolve, 10))
+      }
+      assert.ok(condition())
+    }
+
+    const enable = () =>
+      appStore._setRecentRepositoriesSortOrder(
+        RecentRepositoriesSortOrder.LastCommit
+      )
+
+    it('does not look up dates and shows the last opened list by default', async t => {
+      const { older, newer } = await setup(t)
+
+      await appStore['refreshIndicatorForRepository'](newer, true)
+      await appStore['refreshAllLastCommitDates']()
+
+      assert.strictEqual(appStore['lastCommitDates'].size, 0)
+      assert.deepStrictEqual(recentIds(), [older.id])
+    })
+
+    it('scans all repositories when enabled and keeps the last opened list', async t => {
+      const { older, newer } = await setup(t)
+      const broken = new Repository('/repositories/none', 100, null, false)
+      appStore['setRepositories']([broken, older, newer])
+
+      await enable()
+      await waitFor(() => recentIds().length === 2)
+
+      assert.deepStrictEqual(recentIds(), [newer.id, older.id])
+      assert.deepStrictEqual(appStore['recentRepositories'], [older.id])
+    })
+
+    it('reorders after refreshing an indicator and keeps an unchanged list', async t => {
+      const { older, newer } = await setup(t)
+      await enable()
+      await waitFor(() => recentIds().length === 2)
+
+      const before = recentIds()
+      await commitAt(newer, 1600000001)
+      await appStore['refreshIndicatorForRepository'](newer, true)
+      assert.strictEqual(appStore['lastCommitDates'].get(newer.id), 1600000001)
+      assert.strictEqual(recentIds(), before)
+
+      await commitAt(older, 1700000000)
+      await appStore['refreshIndicatorForRepository'](older, true)
+      assert.deepStrictEqual(recentIds(), [older.id, newer.id])
+    })
+
+    it('reorders after loading the status of the selected repository', async t => {
+      const { older, newer } = await setup(t)
+      await enable()
+      await waitFor(() => recentIds().length === 2)
+
+      await commitAt(older, 1700000000)
+      await appStore._loadStatus(older)
+      await waitFor(() => recentIds()[0] === older.id)
+      assert.deepStrictEqual(recentIds(), [older.id, newer.id])
+    })
+
+    it('drops the dates of removed repositories', async t => {
+      const { older, newer } = await setup(t)
+      await enable()
+      await waitFor(() => recentIds().length === 2)
+
+      appStore['setRepositories']([older])
+
+      assert.deepStrictEqual(recentIds(), [older.id])
+      assert.strictEqual(appStore['lastCommitDates'].has(newer.id), false)
+    })
   })
 
   it('keeps local repositories when a cloning repository is selected', () => {

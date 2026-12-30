@@ -60,6 +60,7 @@ import { UncommittedChangesStrategy } from '../models/uncommitted-changes-strate
 import { ShowBranchNameInRepoListSetting } from '../models/show-branch-name-in-repo-list'
 import { CopyPathNormalization } from '../models/copy-path-normalization'
 import { BranchSortOrder } from '../models/branch-sort-order'
+import { RecentRepositoriesSortOrder } from '../models/recent-repositories-sort-order'
 import { DiffFontFamily } from '../models/diff-font'
 import { DragElement } from '../models/drag-drop'
 import { ILastThankYou } from '../models/last-thank-you'
@@ -108,7 +109,9 @@ export interface IAppState {
   readonly repositories: ReadonlyArray<Repository | CloningRepository>
 
   /**
-   * List of IDs of the most recently opened repositories (most recent first)
+   * List of IDs of the repositories shown in the "Recent" group, either the
+   * most recently opened ones or the ones with the newest commits depending on
+   * `recentRepositoriesSortOrder` (most recent first)
    */
   readonly recentRepositories: ReadonlyArray<number>
 
@@ -374,6 +377,9 @@ export interface IAppState {
 
   /** The number of recent repositories to show in the repository list */
   readonly recentRepositoriesCount: number
+
+  /** How the recent repositories in the repository list are chosen and sorted */
+  readonly recentRepositoriesSortOrder: RecentRepositoriesSortOrder
 
   /** The selected font size preference for text diffs */
   readonly selectedDiffFontSize: number

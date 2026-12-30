@@ -25,6 +25,10 @@ import {
   DEFAULT_BRANCH_SORT_ORDER,
 } from '../../models/branch-sort-order'
 import {
+  DEFAULT_RECENT_REPOSITORIES_SORT_ORDER,
+  RecentRepositoriesSortOrder,
+} from '../../models/recent-repositories-sort-order'
+import {
   CopyPathNormalization,
   defaultCopyPathNormalization,
 } from '../../models/copy-path-normalization'
@@ -334,6 +338,7 @@ import {
   IConfigValueOrigin,
   unstageAll,
   git,
+  getLastCommitDate,
 } from '../git'
 import {
   installGlobalLFSFilters,
@@ -583,6 +588,11 @@ import {
   getSnoozedRepositories,
   setSnoozedRepositories,
 } from './repository-snoozing'
+import {
+  getLastCommitDates,
+  getRepositoriesByLastCommit,
+  setLastCommitDates,
+} from './last-commit-dates'
 import { addWorktreeWithIncludes } from '../git/worktree-include'
 import { arrayEquals } from '../equality'
 
@@ -693,6 +703,7 @@ const diffFontSizeKey = 'diff-font-size'
 const diffFontFamilyKey = 'diff-font-family'
 
 const recentRepositoriesCountKey: string = 'recent-repositories-count'
+const recentRepositoriesSortOrderKey = 'recent-repositories-sort-order'
 
 const shellKey = 'shell'
 
@@ -789,7 +800,16 @@ export class AppStore extends TypedBaseStore<IAppState> {
 
   private accounts: ReadonlyArray<Account> = new Array<Account>()
   private repositories: ReadonlyArray<Repository> = new Array<Repository>()
+
+  /** The ids of the last opened repositories, regardless of the sort order */
   private recentRepositories: ReadonlyArray<number> = new Array<number>()
+
+  /** The ids of the repositories in the "Recent" group, see `IAppState` */
+  private displayedRecentRepositories: ReadonlyArray<number> = []
+
+  /** The ids of the repositories, mapped to the date of their newest commit */
+  private lastCommitDates: ReadonlyMap<number, number> = new Map()
+  private isRefreshingAllLastCommitDates = false
 
   /** The ids of the snoozed repositories, mapped to when their snooze ends */
   private snoozedRepositories: ReadonlyMap<number, number> = new Map()
@@ -919,6 +939,8 @@ export class AppStore extends TypedBaseStore<IAppState> {
   private selectedDiffFontSize = defaultDiffFontSize
   private showChangedFileCount = false
   private recentRepositoriesCount: number = defaultRecentRepositoriesCount
+  private recentRepositoriesSortOrder: RecentRepositoriesSortOrder =
+    DEFAULT_RECENT_REPOSITORIES_SORT_ORDER
   private selectedDiffFontFamily = defaultDiffFontFamily
   private titleBarStyle: TitleBarStyle = __WIN32__ ? 'custom' : 'native'
   private showRecentRepositories: boolean = true
@@ -1607,7 +1629,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
       accounts: this.accounts,
       commitIdentitySettings: this.accountsStore.getCommitIdentitySettings(),
       repositories,
-      recentRepositories: this.recentRepositories,
+      recentRepositories: this.displayedRecentRepositories,
       snoozedRepositories: this.snoozedRepositories,
       localRepositoryStateLookup: this.localRepositoryStateLookup,
       windowState: this.windowState,
@@ -1675,6 +1697,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
       selectedTabSize: this.selectedTabSize,
       showChangedFileCount: this.showChangedFileCount,
       recentRepositoriesCount: this.recentRepositoriesCount,
+      recentRepositoriesSortOrder: this.recentRepositoriesSortOrder,
       selectedDiffFontSize: this.selectedDiffFontSize,
       selectedDiffFontFamily: this.selectedDiffFontFamily,
       titleBarStyle: this.titleBarStyle,
@@ -3069,6 +3092,140 @@ export class AppStore extends TypedBaseStore<IAppState> {
     this.notificationsStore.setRecentRepositories(
       this.repositories.filter(r => this.recentRepositories.includes(r.id))
     )
+    this.updateDisplayedRecentRepositories()
+  }
+
+  /**
+   * Recompute the repositories shown in the "Recent" group, keeping the current
+   * array if they're unchanged.
+   *
+   * Returns whether the displayed repositories changed.
+   */
+  private updateDisplayedRecentRepositories(): boolean {
+    const displayed =
+      this.recentRepositoriesSortOrder ===
+      RecentRepositoriesSortOrder.LastCommit
+        ? getRepositoriesByLastCommit(
+            this.repositories,
+            this.lastCommitDates,
+            this.snoozedRepositories,
+            this.recentRepositoriesCount
+          )
+        : this.recentRepositories
+
+    if (arrayEquals(displayed, this.displayedRecentRepositories)) {
+      return false
+    }
+
+    this.displayedRecentRepositories = displayed
+    return true
+  }
+
+  /** Drop the last commit dates of repositories that have been removed. */
+  private pruneLastCommitDates() {
+    const ids = new Set(this.repositories.map(r => r.id))
+    const retained = [...this.lastCommitDates].filter(([id]) => ids.has(id))
+    if (retained.length !== this.lastCommitDates.size) {
+      this.lastCommitDates = new Map(retained)
+      setLastCommitDates(this.lastCommitDates)
+    }
+  }
+
+  /**
+   * Update the last commit date of a repository if the recent repositories are
+   * sorted by it. Never throws since the date is only used for sorting.
+   */
+  private async updateLastCommitDate(repository: Repository): Promise<void> {
+    const isEnabled = () =>
+      this.recentRepositoriesSortOrder ===
+      RecentRepositoriesSortOrder.LastCommit
+
+    if (!isEnabled()) {
+      return
+    }
+
+    try {
+      const date = await getLastCommitDate(repository)
+
+      // The setting or the repository may have changed in the meantime
+      const isCurrent = this.repositories.some(
+        r => r.id === repository.id && r.path === repository.path
+      )
+      const previousDate = this.lastCommitDates.get(repository.id) ?? null
+      if (!isEnabled() || !isCurrent || date === previousDate) {
+        return
+      }
+
+      const dates = new Map(this.lastCommitDates)
+      if (date === null) {
+        dates.delete(repository.id)
+      } else {
+        dates.set(repository.id, date)
+      }
+      this.lastCommitDates = dates
+      setLastCommitDates(dates)
+
+      if (this.updateDisplayedRecentRepositories()) {
+        this.emitUpdate()
+      }
+    } catch (e) {
+      log.error(`Failed to get last commit date of ${repository.path}`, e)
+    }
+  }
+
+  /**
+   * Update the last commit date of a repository independently of any Git
+   * operation in progress in the caller, waiting for the repository if needed.
+   */
+  private updateLastCommitDateInBackground(
+    repository: Repository
+  ): Promise<void> {
+    if (
+      this.recentRepositoriesSortOrder !==
+      RecentRepositoriesSortOrder.LastCommit
+    ) {
+      return Promise.resolve()
+    }
+
+    return withoutRepositoryGitAccess(() =>
+      withRepositoryGitOperation(repository.path, 'read', () =>
+        this.updateLastCommitDate(repository)
+      )
+    ).catch(e =>
+      log.error(`Failed to update last commit date of ${repository.path}`, e)
+    )
+  }
+
+  /** Update the last commit dates of all repositories, one at a time. */
+  private async refreshAllLastCommitDates(): Promise<void> {
+    if (this.isRefreshingAllLastCommitDates) {
+      return
+    }
+
+    this.isRefreshingAllLastCommitDates = true
+    try {
+      for (const repository of this.repositories) {
+        if (
+          this.recentRepositoriesSortOrder !==
+          RecentRepositoriesSortOrder.LastCommit
+        ) {
+          return
+        }
+
+        if (repository.missing || !(await pathExists(repository.path))) {
+          continue
+        }
+
+        const update = this.updateLastCommitDateInBackground(repository)
+        // A paused repository is updated once it's released. Don't make the
+        // remaining ones wait for it.
+        if (!isRepositoryGitPaused(repository.path)) {
+          await update
+        }
+      }
+    } finally {
+      this.isRefreshingAllLastCommitDates = false
+    }
   }
 
   // finish `_selectRepository`s refresh tasks
@@ -3349,6 +3506,12 @@ export class AppStore extends TypedBaseStore<IAppState> {
       recentRepositoriesCountKey,
       this.showRecentRepositories ? defaultRecentRepositoriesCount : 0
     )
+    this.recentRepositoriesSortOrder =
+      getEnum(recentRepositoriesSortOrderKey, RecentRepositoriesSortOrder) ??
+      DEFAULT_RECENT_REPOSITORIES_SORT_ORDER
+    this.lastCommitDates = getLastCommitDates()
+    this.pruneLastCommitDates()
+    this.updateDisplayedRecentRepositories()
 
     this.updateRepositorySelectionAfterRepositoriesChanged()
 
@@ -3634,6 +3797,8 @@ export class AppStore extends TypedBaseStore<IAppState> {
     this.accountsStore.refresh()
 
     this.updateMenuLabelsForSelectedRepository()
+
+    this.refreshAllLastCommitDates()
   }
 
   /**
@@ -3987,6 +4152,9 @@ export class AppStore extends TypedBaseStore<IAppState> {
         this.updateSidebarIndicator(repository, status)
         if (status === null) {
           this.emitUpdate()
+        } else {
+          // Not awaited to avoid delaying the status
+          this.updateLastCommitDateInBackground(repository)
         }
         return status
       },
@@ -5428,6 +5596,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
 
     this.updateSidebarIndicator(repository, status)
     await this.refreshWorktreesForRepoList(repository)
+    await this.updateLastCommitDate(repository)
     this.emitUpdate()
 
     if (
@@ -5458,6 +5627,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
         defaultBranchName: existing?.defaultBranchName ?? null,
         worktrees: existing?.worktrees ?? [],
       })
+      await this.updateLastCommitDate(repository)
       this.emitUpdate()
     }
   }
@@ -6676,6 +6846,8 @@ export class AppStore extends TypedBaseStore<IAppState> {
     for (const repository of repositories) {
       this.adoptRepository(repository)
     }
+    this.pruneLastCommitDates()
+    this.updateDisplayedRecentRepositories()
     this.requestExternalAuthorshipUpdate()
   }
 
@@ -6983,6 +7155,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
     const changed = !areSnoozesEqual(active, this.snoozedRepositories)
     if (changed) {
       this.snoozedRepositories = active
+      this.updateDisplayedRecentRepositories()
     }
 
     if (this.snoozeExpiryTimeoutId !== null) {
@@ -12852,6 +13025,21 @@ export class AppStore extends TypedBaseStore<IAppState> {
       setNumber(recentRepositoriesCountKey, count)
       this.updateVisibleRecentRepositories()
       this.emitUpdate()
+    }
+
+    return Promise.resolve()
+  }
+
+  /** Set how the "Recent" group of the repository list is chosen and sorted. */
+  public _setRecentRepositoriesSortOrder(
+    sortOrder: RecentRepositoriesSortOrder
+  ) {
+    if (sortOrder !== this.recentRepositoriesSortOrder) {
+      this.recentRepositoriesSortOrder = sortOrder
+      localStorage.setItem(recentRepositoriesSortOrderKey, sortOrder)
+      this.updateDisplayedRecentRepositories()
+      this.emitUpdate()
+      this.refreshAllLastCommitDates()
     }
 
     return Promise.resolve()
