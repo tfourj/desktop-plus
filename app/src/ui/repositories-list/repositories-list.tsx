@@ -66,6 +66,7 @@ import { SectionFilterList } from '../lib/section-filter-list'
 import { assertNever } from '../../lib/fatal-error'
 import { IAheadBehind } from '../../models/branch'
 import { ShowBranchNameInRepoListSetting } from '../../models/show-branch-name-in-repo-list'
+import { RecentRepositoriesSortOrder } from '../../models/recent-repositories-sort-order'
 import { getEditorOverrideLabel } from '../../models/editor-override'
 import { AriaLiveContainer } from '../accessibility/aria-live-container'
 import classNames from 'classnames'
@@ -77,6 +78,7 @@ interface IRepositoriesListProps {
   readonly selectedRepository: Repositoryish | null
   readonly repositories: ReadonlyArray<Repositoryish>
   readonly recentRepositories: ReadonlyArray<number>
+  readonly recentRepositoriesSortOrder: RecentRepositoriesSortOrder
 
   /** The ids of the snoozed repositories, mapped to when their snooze ends */
   readonly snoozedRepositories: ReadonlyMap<number, number>
@@ -396,14 +398,16 @@ export class RepositoriesList extends React.Component<
   /**
    * A memoized function for grouping repositories for display
    * in the FilterList. The groups will not be recomputed while the repositories,
-   * local state, recent repositories, and accounts have the same references.
+   * local state, recent repositories, and accounts have the same references and
+   * the sort order of the recent repositories is the same.
    */
   private getRepositoryGroups = memoizeOne(
     (
       repositories: ReadonlyArray<Repositoryish> | null,
       localRepositoryStateLookup: ReadonlyMap<number, ILocalRepositoryState>,
       recentRepositories: ReadonlyArray<number>,
-      accounts: ReadonlyArray<Account>
+      accounts: ReadonlyArray<Account>,
+      recentRepositoriesSortOrder: RecentRepositoriesSortOrder
     ) =>
       repositories === null
         ? []
@@ -411,7 +415,8 @@ export class RepositoriesList extends React.Component<
             repositories,
             localRepositoryStateLookup,
             recentRepositories,
-            accounts
+            accounts,
+            recentRepositoriesSortOrder
           )
   )
 
@@ -1287,7 +1292,8 @@ export class RepositoriesList extends React.Component<
       repositories,
       this.props.localRepositoryStateLookup,
       this.props.recentRepositories,
-      this.props.accounts
+      this.props.accounts,
+      this.props.recentRepositoriesSortOrder
     )
     groups = this.getOrderedRepositoryGroups(groups, this.state.groupOrder)
 

@@ -2039,6 +2039,7 @@ export class App extends React.Component<IAppProps, IAppState> {
             selectedTabSize={this.state.selectedTabSize}
             showChangedFileCount={this.state.showChangedFileCount}
             recentRepositoriesCount={this.state.recentRepositoriesCount}
+            recentRepositoriesSortOrder={this.state.recentRepositoriesSortOrder}
             selectedDiffFontSize={this.state.selectedDiffFontSize}
             selectedDiffFontFamily={this.state.selectedDiffFontFamily}
             useCustomEditor={this.state.useCustomEditor}
@@ -3870,6 +3871,7 @@ export class App extends React.Component<IAppProps, IAppState> {
         onSelectionChanged={this.onSelectionChanged}
         repositories={repositories}
         recentRepositories={this.state.recentRepositories}
+        recentRepositoriesSortOrder={this.state.recentRepositoriesSortOrder}
         snoozedRepositories={this.state.snoozedRepositories}
         localRepositoryStateLookup={this.state.localRepositoryStateLookup}
         askForConfirmationOnRemoveRepository={

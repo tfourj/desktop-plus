@@ -120,6 +120,7 @@ import {
 import { MergeTreeResult } from '../../models/merge'
 import { UncommittedChangesStrategy } from '../../models/uncommitted-changes-strategy'
 import { BranchSortOrder } from '../../models/branch-sort-order'
+import { RecentRepositoriesSortOrder } from '../../models/recent-repositories-sort-order'
 import { ShowBranchNameInRepoListSetting } from '../../models/show-branch-name-in-repo-list'
 import { DiffFontFamily } from '../../models/diff-font'
 import { CopyPathNormalization } from '../../models/copy-path-normalization'
@@ -3365,6 +3366,15 @@ export class Dispatcher {
    */
   public setRecentRepositoriesCount(count: number) {
     return this.appStore._setRecentRepositoriesCount(count)
+  }
+
+  /**
+   * Set how the recent repositories in the repository list are chosen and sorted
+   */
+  public setRecentRepositoriesSortOrder(
+    sortOrder: RecentRepositoriesSortOrder
+  ) {
+    return this.appStore._setRecentRepositoriesSortOrder(sortOrder)
   }
 
   /**

@@ -26,6 +26,7 @@ import { TitleBarStyle } from '../lib/title-bar-style'
 import { OkCancelButtonGroup } from '../dialog/ok-cancel-button-group'
 import { Integrations } from './integrations'
 import { BranchSortOrder } from '../../models/branch-sort-order'
+import { RecentRepositoriesSortOrder } from '../../models/recent-repositories-sort-order'
 import { DiffFontFamily } from '../../models/diff-font'
 import {
   UncommittedChangesStrategy,
@@ -126,6 +127,7 @@ interface IPreferencesProps {
   readonly selectedTabSize: number
   readonly alwaysShowWorktreeList: boolean
   readonly recentRepositoriesCount: number
+  readonly recentRepositoriesSortOrder: RecentRepositoriesSortOrder
   readonly selectedDiffFontSize: number
   readonly selectedDiffFontFamily: DiffFontFamily
   readonly useCustomEditor: boolean
@@ -204,6 +206,7 @@ interface IPreferencesState {
   readonly titleBarStyle: TitleBarStyle
   readonly showChangedFileCount: boolean
   readonly recentRepositoriesCount: number
+  readonly recentRepositoriesSortOrder: RecentRepositoriesSortOrder
   readonly showWorktrees: boolean
   readonly showWorktreesInRepoList: boolean
   readonly showCompareTab: boolean
@@ -315,6 +318,7 @@ export class Preferences extends React.Component<
       titleBarStyle: this.props.titleBarStyle,
       showChangedFileCount: this.props.showChangedFileCount,
       recentRepositoriesCount: this.props.recentRepositoriesCount,
+      recentRepositoriesSortOrder: this.props.recentRepositoriesSortOrder,
       showWorktrees: this.props.showWorktrees,
       showWorktreesInRepoList: this.props.showWorktreesInRepoList,
       showCompareTab: this.props.showCompareTab,
@@ -809,6 +813,10 @@ export class Preferences extends React.Component<
             onRecentRepositoriesCountChanged={
               this.onRecentRepositoriesCountChanged
             }
+            recentRepositoriesSortOrder={this.state.recentRepositoriesSortOrder}
+            onRecentRepositoriesSortOrderChanged={
+              this.onRecentRepositoriesSortOrderChanged
+            }
             selectedDiffFontSize={this.props.selectedDiffFontSize}
             onSelectedDiffFontSizeChanged={this.onSelectedDiffFontSizeChanged}
             selectedDiffFontFamily={this.props.selectedDiffFontFamily}
@@ -1243,6 +1251,12 @@ export class Preferences extends React.Component<
     this.setState({ recentRepositoriesCount })
   }
 
+  private onRecentRepositoriesSortOrderChanged = (
+    recentRepositoriesSortOrder: RecentRepositoriesSortOrder
+  ) => {
+    this.setState({ recentRepositoriesSortOrder })
+  }
+
   private onShowWorktreesChanged = (showWorktrees: boolean) => {
     this.setState({ showWorktrees })
   }
@@ -1406,6 +1420,15 @@ export class Preferences extends React.Component<
       ) {
         dispatcher.setRecentRepositoriesCount(
           this.state.recentRepositoriesCount
+        )
+      }
+
+      if (
+        this.state.recentRepositoriesSortOrder !==
+        this.props.recentRepositoriesSortOrder
+      ) {
+        dispatcher.setRecentRepositoriesSortOrder(
+          this.state.recentRepositoriesSortOrder
         )
       }
 

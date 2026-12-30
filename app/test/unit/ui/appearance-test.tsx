@@ -11,6 +11,7 @@ import {
 } from '../../../src/models/formatting-preferences'
 import { ShowBranchNameInRepoListSetting } from '../../../src/models/show-branch-name-in-repo-list'
 import { BranchSortOrder } from '../../../src/models/branch-sort-order'
+import { RecentRepositoriesSortOrder } from '../../../src/models/recent-repositories-sort-order'
 import {
   defaultDiffFontFamily,
   defaultDiffFontSize,
@@ -18,6 +19,7 @@ import {
 
 function renderAppearance(alwaysShowWorktreeList = false) {
   const changes: boolean[] = []
+  const sortOrderChanges: RecentRepositoriesSortOrder[] = []
   const props = {
     selectedTheme: ApplicationTheme.Light,
     onSelectedThemeChanged: () => {},
@@ -37,6 +39,10 @@ function renderAppearance(alwaysShowWorktreeList = false) {
     onShowChangedFileCountChange: () => {},
     recentRepositoriesCount: 10,
     onRecentRepositoriesCountChanged: () => {},
+    recentRepositoriesSortOrder: RecentRepositoriesSortOrder.Default,
+    onRecentRepositoriesSortOrderChanged: (
+      value: RecentRepositoriesSortOrder
+    ) => sortOrderChanges.push(value),
     selectedDiffFontSize: defaultDiffFontSize,
     onSelectedDiffFontSizeChanged: () => {},
     selectedDiffFontFamily: defaultDiffFontFamily,
@@ -57,7 +63,7 @@ function renderAppearance(alwaysShowWorktreeList = false) {
     onBranchSortOrderChanged: () => {},
   }
   const view = render(<Appearance {...props} />)
-  return { ...view, props, changes }
+  return { ...view, props, changes, sortOrderChanges }
 }
 
 // jsdom lacks the font APIs used to detect installed diff fonts. The detection
@@ -72,6 +78,34 @@ Object.defineProperty(globalThis, 'queryLocalFonts', {
 })
 
 describe('Appearance preferences', () => {
+  it('shows the recent repositories sort order below their count and reports changes', () => {
+    const { rerender, props, sortOrderChanges } = renderAppearance()
+    const count = screen.getByRole('combobox', {
+      name: 'Number of recent repositories to show',
+    })
+    const sortOrder = screen.getByRole('combobox', {
+      name: 'Sort recent repositories by',
+    })
+
+    assert.ok(sortOrder instanceof HTMLSelectElement)
+    assert.strictEqual(
+      count.closest('.select-component')?.nextElementSibling,
+      sortOrder.closest('.select-component')
+    )
+    assert.deepStrictEqual(
+      [...sortOrder.options].map(option => option.text),
+      ['Default', 'Last commit']
+    )
+    assert.strictEqual(sortOrder.value, RecentRepositoriesSortOrder.Default)
+
+    const { LastCommit } = RecentRepositoriesSortOrder
+    fireEvent.change(sortOrder, { target: { value: LastCommit } })
+    assert.deepStrictEqual(sortOrderChanges, [LastCommit])
+
+    rerender(<Appearance {...props} recentRepositoriesSortOrder={LastCommit} />)
+    assert.strictEqual(sortOrder.value, LastCommit)
+  })
+
   it('shows the worktree preference below the toolbar dropdown toggle in Worktrees', () => {
     renderAppearance()
 

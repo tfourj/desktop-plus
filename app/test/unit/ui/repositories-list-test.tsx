@@ -7,6 +7,7 @@ import { Repository } from '../../../src/models/repository'
 import { Account } from '../../../src/models/account'
 import { gitHubRepoFixture } from '../../helpers/github-repo-builder'
 import { createMockDispatcher } from '../../helpers/mock-dispatcher'
+import { RecentRepositoriesSortOrder } from '../../../src/models/recent-repositories-sort-order'
 import { defaultShowBranchNameInRepoListSetting } from '../../../src/models/show-branch-name-in-repo-list'
 
 class ListResizeObserver implements ResizeObserver {
@@ -67,6 +68,7 @@ function props(
     accounts,
     selectedRepository: null,
     recentRepositories: [],
+    recentRepositoriesSortOrder: RecentRepositoriesSortOrder.Default,
     localRepositoryStateLookup: new Map(),
     onSelectionChanged: () => {},
     askForConfirmationOnRemoveRepository: false,

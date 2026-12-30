@@ -19,6 +19,7 @@ import { ShowBranchNameInRepoListSetting } from '../../models/show-branch-name-i
 import { parseEnumValue } from '../../lib/enum'
 import { assertNever } from '../../lib/fatal-error'
 import { BranchSortOrder } from '../../models/branch-sort-order'
+import { RecentRepositoriesSortOrder } from '../../models/recent-repositories-sort-order'
 import {
   availableDiffFontSizes,
   defaultDiffFontFamily,
@@ -47,6 +48,10 @@ interface IAppearanceProps {
   readonly onAlwaysShowWorktreeListChanged: (value: boolean) => void
   readonly recentRepositoriesCount: number
   readonly onRecentRepositoriesCountChanged: (count: number) => void
+  readonly recentRepositoriesSortOrder: RecentRepositoriesSortOrder
+  readonly onRecentRepositoriesSortOrderChanged: (
+    sortOrder: RecentRepositoriesSortOrder
+  ) => void
   readonly selectedDiffFontSize: number
   readonly onSelectedDiffFontSizeChanged: (diffFontSize: number) => void
   readonly selectedDiffFontFamily: DiffFontFamily
@@ -211,6 +216,18 @@ export class Appearance extends React.Component<
     const count = parseInt(event.currentTarget.value, 10)
     this.setState({ recentRepositoriesCount: count })
     this.props.onRecentRepositoriesCountChanged(count)
+  }
+
+  private onRecentRepositoriesSortOrderChanged = (
+    event: React.FormEvent<HTMLSelectElement>
+  ) => {
+    const value = parseEnumValue(
+      RecentRepositoriesSortOrder,
+      event.currentTarget.value
+    )
+    if (value !== undefined) {
+      this.props.onRecentRepositoriesSortOrderChanged(value)
+    }
   }
 
   private onShowChangedFileCountChange = (
@@ -490,6 +507,16 @@ export class Appearance extends React.Component<
                 : n}
             </option>
           ))}
+        </Select>
+        <Select
+          label="Sort recent repositories by"
+          value={this.props.recentRepositoriesSortOrder}
+          onChange={this.onRecentRepositoriesSortOrderChanged}
+        >
+          <option value={RecentRepositoriesSortOrder.Default}>Default</option>
+          <option value={RecentRepositoriesSortOrder.LastCommit}>
+            Last commit
+          </option>
         </Select>
         <Select
           label="Show current branch name next to repository name"
