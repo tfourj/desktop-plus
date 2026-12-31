@@ -467,7 +467,11 @@ describe('AppStore repository indicators', () => {
         await appStore._showFoldout({ type: FoldoutType.Repository })
         await waitFor(() => !appStore['isRefreshingAllLastActivityDates'])
       }
+      // Opening the list also starts refreshing the indicators, which would
+      // update the dates and outlive the test
+      appStore['repositoryIndicatorsEnabled'] = false
       t.after(async () => {
+        appStore['repositoryIndicatorsEnabled'] = true
         await appStore._setRefreshRecentRepositoriesOnOpen(false)
         await appStore._closeFoldout(FoldoutType.Repository)
       })
