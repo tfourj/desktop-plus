@@ -11,7 +11,7 @@ import { DiffSelection, DiffSelectionType } from '../../../src/models/diff'
 import type { WorktreeEntry } from '../../../src/models/worktree'
 import type { Repository as RepositoryModel } from '../../../src/models/repository'
 import { RecentRepositoriesSortOrder } from '../../../src/models/recent-repositories-sort-order'
-import { writeFile } from 'fs/promises'
+import { rm, writeFile } from 'fs/promises'
 import { join } from 'path'
 
 describe('AppStore repository indicators', () => {
@@ -20,6 +20,7 @@ describe('AppStore repository indicators', () => {
   // Loaded after mocking because Repository transitively imports main-process-proxy
   let Repository: typeof import('../../../src/models/repository').Repository
   let CloningRepository: typeof import('../../../src/models/cloning-repository').CloningRepository
+  let FoldoutType: typeof import('../../../src/lib/app-state').FoldoutType
   let RepositorySectionTab: typeof import('../../../src/lib/app-state').RepositorySectionTab
   let createStatus: typeof import('../../helpers/changes-state-helper').createStatus
 
@@ -40,7 +41,9 @@ describe('AppStore repository indicators', () => {
     ;({ CloningRepository } = await import(
       '../../../src/models/cloning-repository'
     ))
-    ;({ RepositorySectionTab } = await import('../../../src/lib/app-state'))
+    ;({ FoldoutType, RepositorySectionTab } = await import(
+      '../../../src/lib/app-state'
+    ))
     ;({ createStatus } = await import('../../helpers/changes-state-helper'))
     const { AppStore } = await import('../../../src/lib/stores/app-store')
     const { AliveStore } = await import('../../../src/lib/stores/alive-store')
@@ -374,9 +377,9 @@ describe('AppStore repository indicators', () => {
       const { older, newer } = await setup(t)
 
       await appStore['refreshIndicatorForRepository'](newer, true)
-      await appStore['refreshAllLastCommitDates']()
+      await appStore['refreshAllLastActivityDates']()
 
-      assert.strictEqual(appStore['lastCommitDates'].size, 0)
+      assert.strictEqual(appStore['lastActivityDates'].size, 0)
       assert.deepStrictEqual(recentIds(), [older.id])
     })
 
@@ -400,7 +403,10 @@ describe('AppStore repository indicators', () => {
       const before = recentIds()
       await commitAt(newer, 1600000001)
       await appStore['refreshIndicatorForRepository'](newer, true)
-      assert.strictEqual(appStore['lastCommitDates'].get(newer.id), 1600000001)
+      assert.strictEqual(
+        appStore['lastActivityDates'].get(newer.id),
+        1600000001
+      )
       assert.strictEqual(recentIds(), before)
 
       await commitAt(older, 1700000000)
@@ -419,6 +425,65 @@ describe('AppStore repository indicators', () => {
       assert.deepStrictEqual(recentIds(), [older.id, newer.id])
     })
 
+    it('only considers uncommitted changes when sorting by last change', async t => {
+      const { older, newer } = await setup(t)
+      await writeFile(join(older.path, 'changed.txt'), 'content')
+
+      await enable()
+      await waitFor(() => recentIds().length === 2)
+      assert.deepStrictEqual(recentIds(), [newer.id, older.id])
+
+      await appStore._setRecentRepositoriesSortOrder(
+        RecentRepositoriesSortOrder.LastChange
+      )
+      await waitFor(() => recentIds()[0] === older.id)
+
+      await rm(join(older.path, 'changed.txt'))
+      await appStore._loadStatus(older)
+      await waitFor(() => recentIds()[0] === newer.id)
+
+      await writeFile(join(older.path, 'changed.txt'), 'content')
+      await appStore['refreshIndicatorForRepository'](older, true)
+      assert.deepStrictEqual(recentIds(), [older.id, newer.id])
+    })
+
+    it('scans again when the setting changes during a scan', async t => {
+      const { older, newer } = await setup(t)
+      await writeFile(join(older.path, 'changed.txt'), 'content')
+
+      enable()
+      appStore._setRecentRepositoriesSortOrder(
+        RecentRepositoriesSortOrder.LastChange
+      )
+      await waitFor(() => !appStore['isRefreshingAllLastActivityDates'])
+
+      assert.deepStrictEqual(recentIds(), [older.id, newer.id])
+    })
+
+    it('refreshes when opening the repository list only if enabled', async t => {
+      const { older, newer } = await setup(t)
+      const open = async () => {
+        await appStore._closeFoldout(FoldoutType.Repository)
+        await appStore._showFoldout({ type: FoldoutType.Repository })
+        await waitFor(() => !appStore['isRefreshingAllLastActivityDates'])
+      }
+      t.after(async () => {
+        await appStore._setRefreshRecentRepositoriesOnOpen(false)
+        await appStore._closeFoldout(FoldoutType.Repository)
+      })
+      await enable()
+      await waitFor(() => recentIds().length === 2)
+      await waitFor(() => !appStore['isRefreshingAllLastActivityDates'])
+      await commitAt(older, 1700000000)
+
+      await open()
+      assert.deepStrictEqual(recentIds(), [newer.id, older.id])
+
+      await appStore._setRefreshRecentRepositoriesOnOpen(true)
+      await open()
+      assert.deepStrictEqual(recentIds(), [older.id, newer.id])
+    })
+
     it('drops the dates of removed repositories', async t => {
       const { older, newer } = await setup(t)
       await enable()
@@ -427,7 +492,7 @@ describe('AppStore repository indicators', () => {
       appStore['setRepositories']([older])
 
       assert.deepStrictEqual(recentIds(), [older.id])
-      assert.strictEqual(appStore['lastCommitDates'].has(newer.id), false)
+      assert.strictEqual(appStore['lastActivityDates'].has(newer.id), false)
     })
   })
 

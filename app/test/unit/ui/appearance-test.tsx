@@ -20,6 +20,7 @@ import {
 function renderAppearance(alwaysShowWorktreeList = false) {
   const changes: boolean[] = []
   const sortOrderChanges: RecentRepositoriesSortOrder[] = []
+  const refreshChanges: boolean[] = []
   const props = {
     selectedTheme: ApplicationTheme.Light,
     onSelectedThemeChanged: () => {},
@@ -43,6 +44,9 @@ function renderAppearance(alwaysShowWorktreeList = false) {
     onRecentRepositoriesSortOrderChanged: (
       value: RecentRepositoriesSortOrder
     ) => sortOrderChanges.push(value),
+    refreshRecentRepositoriesOnOpen: false,
+    onRefreshRecentRepositoriesOnOpenChanged: (value: boolean) =>
+      refreshChanges.push(value),
     selectedDiffFontSize: defaultDiffFontSize,
     onSelectedDiffFontSizeChanged: () => {},
     selectedDiffFontFamily: defaultDiffFontFamily,
@@ -63,7 +67,7 @@ function renderAppearance(alwaysShowWorktreeList = false) {
     onBranchSortOrderChanged: () => {},
   }
   const view = render(<Appearance {...props} />)
-  return { ...view, props, changes, sortOrderChanges }
+  return { ...view, props, changes, sortOrderChanges, refreshChanges }
 }
 
 // jsdom lacks the font APIs used to detect installed diff fonts. The detection
@@ -94,7 +98,7 @@ describe('Appearance preferences', () => {
     )
     assert.deepStrictEqual(
       [...sortOrder.options].map(option => option.text),
-      ['Default', 'Last commit']
+      ['Default', 'Last commit', 'Last commit or uncommitted change']
     )
     assert.strictEqual(sortOrder.value, RecentRepositoriesSortOrder.Default)
 
@@ -104,6 +108,22 @@ describe('Appearance preferences', () => {
 
     rerender(<Appearance {...props} recentRepositoriesSortOrder={LastCommit} />)
     assert.strictEqual(sortOrder.value, LastCommit)
+  })
+
+  it('only allows refreshing recent repositories on open when they are sorted by activity', () => {
+    const { rerender, props, refreshChanges } = renderAppearance()
+    const checkbox = screen.getByRole('checkbox', {
+      name: 'Refresh recent repositories when opening the repository list',
+    })
+    assert.ok(checkbox instanceof HTMLInputElement)
+    assert.strictEqual(checkbox.disabled, true)
+
+    const { LastChange } = RecentRepositoriesSortOrder
+    rerender(<Appearance {...props} recentRepositoriesSortOrder={LastChange} />)
+    assert.strictEqual(checkbox.disabled, false)
+
+    fireEvent.click(checkbox)
+    assert.deepStrictEqual(refreshChanges, [true])
   })
 
   it('shows the worktree preference below the toolbar dropdown toggle in Worktrees', () => {

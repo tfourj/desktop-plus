@@ -52,6 +52,8 @@ interface IAppearanceProps {
   readonly onRecentRepositoriesSortOrderChanged: (
     sortOrder: RecentRepositoriesSortOrder
   ) => void
+  readonly refreshRecentRepositoriesOnOpen: boolean
+  readonly onRefreshRecentRepositoriesOnOpenChanged: (refresh: boolean) => void
   readonly selectedDiffFontSize: number
   readonly onSelectedDiffFontSizeChanged: (diffFontSize: number) => void
   readonly selectedDiffFontFamily: DiffFontFamily
@@ -228,6 +230,14 @@ export class Appearance extends React.Component<
     if (value !== undefined) {
       this.props.onRecentRepositoriesSortOrderChanged(value)
     }
+  }
+
+  private onRefreshRecentRepositoriesOnOpenChanged = (
+    event: React.FormEvent<HTMLInputElement>
+  ) => {
+    this.props.onRefreshRecentRepositoriesOnOpenChanged(
+      event.currentTarget.checked
+    )
   }
 
   private onShowChangedFileCountChange = (
@@ -517,7 +527,23 @@ export class Appearance extends React.Component<
           <option value={RecentRepositoriesSortOrder.LastCommit}>
             Last commit
           </option>
+          <option value={RecentRepositoriesSortOrder.LastChange}>
+            Last commit or uncommitted change
+          </option>
         </Select>
+        <Checkbox
+          label="Refresh recent repositories when opening the repository list"
+          disabled={
+            this.props.recentRepositoriesSortOrder ===
+            RecentRepositoriesSortOrder.Default
+          }
+          value={
+            this.props.refreshRecentRepositoriesOnOpen
+              ? CheckboxValue.On
+              : CheckboxValue.Off
+          }
+          onChange={this.onRefreshRecentRepositoriesOnOpenChanged}
+        />
         <Select
           label="Show current branch name next to repository name"
           value={this.props.showBranchNameInRepoList}

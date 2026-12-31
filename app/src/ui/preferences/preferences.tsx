@@ -128,6 +128,7 @@ interface IPreferencesProps {
   readonly alwaysShowWorktreeList: boolean
   readonly recentRepositoriesCount: number
   readonly recentRepositoriesSortOrder: RecentRepositoriesSortOrder
+  readonly refreshRecentRepositoriesOnOpen: boolean
   readonly selectedDiffFontSize: number
   readonly selectedDiffFontFamily: DiffFontFamily
   readonly useCustomEditor: boolean
@@ -207,6 +208,7 @@ interface IPreferencesState {
   readonly showChangedFileCount: boolean
   readonly recentRepositoriesCount: number
   readonly recentRepositoriesSortOrder: RecentRepositoriesSortOrder
+  readonly refreshRecentRepositoriesOnOpen: boolean
   readonly showWorktrees: boolean
   readonly showWorktreesInRepoList: boolean
   readonly showCompareTab: boolean
@@ -319,6 +321,8 @@ export class Preferences extends React.Component<
       showChangedFileCount: this.props.showChangedFileCount,
       recentRepositoriesCount: this.props.recentRepositoriesCount,
       recentRepositoriesSortOrder: this.props.recentRepositoriesSortOrder,
+      refreshRecentRepositoriesOnOpen:
+        this.props.refreshRecentRepositoriesOnOpen,
       showWorktrees: this.props.showWorktrees,
       showWorktreesInRepoList: this.props.showWorktreesInRepoList,
       showCompareTab: this.props.showCompareTab,
@@ -817,6 +821,12 @@ export class Preferences extends React.Component<
             onRecentRepositoriesSortOrderChanged={
               this.onRecentRepositoriesSortOrderChanged
             }
+            refreshRecentRepositoriesOnOpen={
+              this.state.refreshRecentRepositoriesOnOpen
+            }
+            onRefreshRecentRepositoriesOnOpenChanged={
+              this.onRefreshRecentRepositoriesOnOpenChanged
+            }
             selectedDiffFontSize={this.props.selectedDiffFontSize}
             onSelectedDiffFontSizeChanged={this.onSelectedDiffFontSizeChanged}
             selectedDiffFontFamily={this.props.selectedDiffFontFamily}
@@ -1257,6 +1267,12 @@ export class Preferences extends React.Component<
     this.setState({ recentRepositoriesSortOrder })
   }
 
+  private onRefreshRecentRepositoriesOnOpenChanged = (
+    refreshRecentRepositoriesOnOpen: boolean
+  ) => {
+    this.setState({ refreshRecentRepositoriesOnOpen })
+  }
+
   private onShowWorktreesChanged = (showWorktrees: boolean) => {
     this.setState({ showWorktrees })
   }
@@ -1429,6 +1445,15 @@ export class Preferences extends React.Component<
       ) {
         dispatcher.setRecentRepositoriesSortOrder(
           this.state.recentRepositoriesSortOrder
+        )
+      }
+
+      if (
+        this.state.refreshRecentRepositoriesOnOpen !==
+        this.props.refreshRecentRepositoriesOnOpen
+      ) {
+        dispatcher.setRefreshRecentRepositoriesOnOpen(
+          this.state.refreshRecentRepositoriesOnOpen
         )
       }
 

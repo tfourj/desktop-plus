@@ -3378,6 +3378,14 @@ export class Dispatcher {
   }
 
   /**
+   * Set whether to refresh the recent repositories when opening the repository
+   * list
+   */
+  public setRefreshRecentRepositoriesOnOpen(refresh: boolean) {
+    return this.appStore._setRefreshRecentRepositoriesOnOpen(refresh)
+  }
+
+  /**
    * Set the application-wide diff font size
    */
   public setSelectedDiffFontSize(diffFontSize: number) {

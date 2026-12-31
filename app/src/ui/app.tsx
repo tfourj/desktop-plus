@@ -2045,6 +2045,9 @@ export class App extends React.Component<IAppProps, IAppState> {
             showChangedFileCount={this.state.showChangedFileCount}
             recentRepositoriesCount={this.state.recentRepositoriesCount}
             recentRepositoriesSortOrder={this.state.recentRepositoriesSortOrder}
+            refreshRecentRepositoriesOnOpen={
+              this.state.refreshRecentRepositoriesOnOpen
+            }
             selectedDiffFontSize={this.state.selectedDiffFontSize}
             selectedDiffFontFamily={this.state.selectedDiffFontFamily}
             useCustomEditor={this.state.useCustomEditor}
