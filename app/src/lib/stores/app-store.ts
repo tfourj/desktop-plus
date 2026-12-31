@@ -595,6 +595,7 @@ import {
 } from './last-activity-dates'
 import { addWorktreeWithIncludes } from '../git/worktree-include'
 import { arrayEquals } from '../equality'
+import { getLastUncommittedChangeDate } from '../uncommitted-change-date'
 
 const LastSelectedRepositoryIDKey = 'last-selected-repository-id'
 
@@ -807,7 +808,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
   /** The ids of the repositories in the "Recent" group, see `IAppState` */
   private displayedRecentRepositories: ReadonlyArray<number> = []
 
-  /** The ids of the repositories, mapped to the date of their newest commit */
+  /** The ids of the repositories, mapped to the date they're sorted by */
   private lastActivityDates: ReadonlyMap<number, number> = new Map()
   private isRefreshingAllLastActivityDates = false
 
@@ -3103,15 +3104,14 @@ export class AppStore extends TypedBaseStore<IAppState> {
    */
   private updateDisplayedRecentRepositories(): boolean {
     const displayed =
-      this.recentRepositoriesSortOrder ===
-      RecentRepositoriesSortOrder.LastCommit
-        ? getRepositoriesByLastActivity(
+      this.recentRepositoriesSortOrder === RecentRepositoriesSortOrder.Default
+        ? this.recentRepositories
+        : getRepositoriesByLastActivity(
             this.repositories,
             this.lastActivityDates,
             this.snoozedRepositories,
             this.recentRepositoriesCount
           )
-        : this.recentRepositories
 
     if (arrayEquals(displayed, this.displayedRecentRepositories)) {
       return false
@@ -3121,7 +3121,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
     return true
   }
 
-  /** Drop the last commit dates of repositories that have been removed. */
+  /** Drop the last activity dates of repositories that have been removed. */
   private pruneLastActivityDates() {
     const ids = new Set(this.repositories.map(r => r.id))
     const retained = [...this.lastActivityDates].filter(([id]) => ids.has(id))
@@ -3131,28 +3131,55 @@ export class AppStore extends TypedBaseStore<IAppState> {
     }
   }
 
-  /**
-   * Update the last commit date of a repository if the recent repositories are
-   * sorted by it. Never throws since the date is only used for sorting.
-   */
-  private async updateLastActivityDate(repository: Repository): Promise<void> {
-    const isEnabled = () =>
-      this.recentRepositoriesSortOrder ===
-      RecentRepositoriesSortOrder.LastCommit
+  /** Get the date the recent repositories are sorted by for a repository. */
+  private async getLastActivityDate(
+    repository: Repository,
+    status: IStatusResult | null
+  ): Promise<number | null> {
+    const commitDate = await getLastCommitDate(repository)
+    if (
+      this.recentRepositoriesSortOrder !==
+      RecentRepositoriesSortOrder.LastChange
+    ) {
+      return commitDate
+    }
 
-    if (!isEnabled()) {
+    const { workingDirectory } = status ?? (await getStatus(repository)) ?? {}
+    const changeDate = await getLastUncommittedChangeDate(
+      repository,
+      workingDirectory?.files ?? []
+    )
+    return commitDate === null || changeDate === null
+      ? commitDate ?? changeDate
+      : Math.max(commitDate, changeDate)
+  }
+
+  /**
+   * Update the last activity date of a repository if the recent repositories
+   * are sorted by it. Never throws since the date is only used for sorting.
+   *
+   * @param status The current status, or null to load it if it's needed.
+   */
+  private async updateLastActivityDate(
+    repository: Repository,
+    status: IStatusResult | null
+  ): Promise<void> {
+    const sortOrder = this.recentRepositoriesSortOrder
+    if (sortOrder === RecentRepositoriesSortOrder.Default) {
       return
     }
 
     try {
-      const date = await getLastCommitDate(repository)
+      const date = await this.getLastActivityDate(repository, status)
 
       // The setting or the repository may have changed in the meantime
-      const isCurrent = this.repositories.some(
-        r => r.id === repository.id && r.path === repository.path
-      )
+      const isCurrent =
+        this.recentRepositoriesSortOrder === sortOrder &&
+        this.repositories.some(
+          r => r.id === repository.id && r.path === repository.path
+        )
       const previousDate = this.lastActivityDates.get(repository.id) ?? null
-      if (!isEnabled() || !isCurrent || date === previousDate) {
+      if (!isCurrent || date === previousDate) {
         return
       }
 
@@ -3169,34 +3196,34 @@ export class AppStore extends TypedBaseStore<IAppState> {
         this.emitUpdate()
       }
     } catch (e) {
-      log.error(`Failed to get last commit date of ${repository.path}`, e)
+      log.error(`Failed to get last activity date of ${repository.path}`, e)
     }
   }
 
   /**
-   * Update the last commit date of a repository independently of any Git
+   * Update the last activity date of a repository independently of any Git
    * operation in progress in the caller, waiting for the repository if needed.
    */
   private updateLastActivityDateInBackground(
-    repository: Repository
+    repository: Repository,
+    status: IStatusResult | null
   ): Promise<void> {
     if (
-      this.recentRepositoriesSortOrder !==
-      RecentRepositoriesSortOrder.LastCommit
+      this.recentRepositoriesSortOrder === RecentRepositoriesSortOrder.Default
     ) {
       return Promise.resolve()
     }
 
     return withoutRepositoryGitAccess(() =>
       withRepositoryGitOperation(repository.path, 'read', () =>
-        this.updateLastActivityDate(repository)
+        this.updateLastActivityDate(repository, status)
       )
     ).catch(e =>
-      log.error(`Failed to update last commit date of ${repository.path}`, e)
+      log.error(`Failed to update last activity date of ${repository.path}`, e)
     )
   }
 
-  /** Update the last commit dates of all repositories, one at a time. */
+  /** Update the last activity dates of all repositories, one at a time. */
   private async refreshAllLastActivityDates(): Promise<void> {
     if (this.isRefreshingAllLastActivityDates) {
       return
@@ -3204,27 +3231,39 @@ export class AppStore extends TypedBaseStore<IAppState> {
 
     this.isRefreshingAllLastActivityDates = true
     try {
-      for (const repository of this.repositories) {
-        if (
-          this.recentRepositoriesSortOrder !==
-          RecentRepositoriesSortOrder.LastCommit
-        ) {
-          return
-        }
-
-        if (repository.missing || !(await pathExists(repository.path))) {
-          continue
-        }
-
-        const update = this.updateLastActivityDateInBackground(repository)
-        // A paused repository is updated once it's released. Don't make the
-        // remaining ones wait for it.
-        if (!isRepositoryGitPaused(repository.path)) {
-          await update
-        }
-      }
+      let sortOrder: RecentRepositoriesSortOrder
+      do {
+        sortOrder = this.recentRepositoriesSortOrder
+        await this.refreshLastActivityDatesFor(sortOrder)
+        // Start over if the setting changed since the dates depend on it
+      } while (sortOrder !== this.recentRepositoriesSortOrder)
     } finally {
       this.isRefreshingAllLastActivityDates = false
+    }
+  }
+
+  private async refreshLastActivityDatesFor(
+    sortOrder: RecentRepositoriesSortOrder
+  ): Promise<void> {
+    if (sortOrder === RecentRepositoriesSortOrder.Default) {
+      return
+    }
+
+    for (const repository of this.repositories) {
+      if (sortOrder !== this.recentRepositoriesSortOrder) {
+        return
+      }
+
+      if (repository.missing || !(await pathExists(repository.path))) {
+        continue
+      }
+
+      const update = this.updateLastActivityDateInBackground(repository, null)
+      // A paused repository is updated once it's released. Don't make the
+      // remaining ones wait for it.
+      if (!isRepositoryGitPaused(repository.path)) {
+        await update
+      }
     }
   }
 
@@ -4154,7 +4193,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
           this.emitUpdate()
         } else {
           // Not awaited to avoid delaying the status
-          this.updateLastActivityDateInBackground(repository)
+          this.updateLastActivityDateInBackground(repository, status)
         }
         return status
       },
@@ -5596,7 +5635,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
 
     this.updateSidebarIndicator(repository, status)
     await this.refreshWorktreesForRepoList(repository)
-    await this.updateLastActivityDate(repository)
+    await this.updateLastActivityDate(repository, status)
     this.emitUpdate()
 
     if (
@@ -5627,7 +5666,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
         defaultBranchName: existing?.defaultBranchName ?? null,
         worktrees: existing?.worktrees ?? [],
       })
-      await this.updateLastActivityDate(repository)
+      await this.updateLastActivityDate(repository, status)
       this.emitUpdate()
     }
   }

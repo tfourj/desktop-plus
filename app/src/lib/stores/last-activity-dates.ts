@@ -6,7 +6,7 @@ const LastActivityDatesKey = 'repository-last-commit-dates'
 
 /**
  * The ids of the repositories, mapped to the date (in seconds since the epoch)
- * of their newest commit when it was last checked.
+ * of their newest commit or uncommitted change when it was last checked.
  */
 export function getLastActivityDates(): ReadonlyMap<number, number> {
   const stored = LocalStorage.getObject<unknown>(LastActivityDatesKey)
@@ -35,7 +35,7 @@ export function setLastActivityDates(dates: ReadonlyMap<number, number>): void {
 }
 
 /**
- * Returns the ids of the repositories with the newest commits, newest first.
+ * Returns the ids of the repositories with the newest activity, newest first.
  * Missing and snoozed repositories, and those without a date, are left out.
  */
 export function getRepositoriesByLastActivity(

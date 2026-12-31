@@ -184,9 +184,9 @@ export function groupRepositories(
     accounts
   )
   const recentOrder =
-    recentRepositoriesSortOrder === RecentRepositoriesSortOrder.LastCommit
-      ? new Map(recentRepositories.map((id, index) => [id, index]))
-      : null
+    recentRepositoriesSortOrder === RecentRepositoriesSortOrder.Default
+      ? null
+      : new Map(recentRepositories.map((id, index) => [id, index]))
   return toRepositoryListGroups(groups, localRepositoryStateLookup, recentOrder)
 }
 

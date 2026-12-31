@@ -110,7 +110,7 @@ export interface IAppState {
 
   /**
    * List of IDs of the repositories shown in the "Recent" group, either the
-   * most recently opened ones or the ones with the newest commits depending on
+   * most recently opened ones or the ones with the newest activity depending on
    * `recentRepositoriesSortOrder` (most recent first)
    */
   readonly recentRepositories: ReadonlyArray<number>

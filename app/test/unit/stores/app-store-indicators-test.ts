@@ -11,7 +11,7 @@ import { DiffSelection, DiffSelectionType } from '../../../src/models/diff'
 import type { WorktreeEntry } from '../../../src/models/worktree'
 import type { Repository as RepositoryModel } from '../../../src/models/repository'
 import { RecentRepositoriesSortOrder } from '../../../src/models/recent-repositories-sort-order'
-import { writeFile } from 'fs/promises'
+import { rm, writeFile } from 'fs/promises'
 import { join } from 'path'
 
 describe('AppStore repository indicators', () => {
@@ -419,6 +419,41 @@ describe('AppStore repository indicators', () => {
       await commitAt(older, 1700000000)
       await appStore._loadStatus(older)
       await waitFor(() => recentIds()[0] === older.id)
+      assert.deepStrictEqual(recentIds(), [older.id, newer.id])
+    })
+
+    it('only considers uncommitted changes when sorting by last change', async t => {
+      const { older, newer } = await setup(t)
+      await writeFile(join(older.path, 'changed.txt'), 'content')
+
+      await enable()
+      await waitFor(() => recentIds().length === 2)
+      assert.deepStrictEqual(recentIds(), [newer.id, older.id])
+
+      await appStore._setRecentRepositoriesSortOrder(
+        RecentRepositoriesSortOrder.LastChange
+      )
+      await waitFor(() => recentIds()[0] === older.id)
+
+      await rm(join(older.path, 'changed.txt'))
+      await appStore._loadStatus(older)
+      await waitFor(() => recentIds()[0] === newer.id)
+
+      await writeFile(join(older.path, 'changed.txt'), 'content')
+      await appStore['refreshIndicatorForRepository'](older, true)
+      assert.deepStrictEqual(recentIds(), [older.id, newer.id])
+    })
+
+    it('scans again when the setting changes during a scan', async t => {
+      const { older, newer } = await setup(t)
+      await writeFile(join(older.path, 'changed.txt'), 'content')
+
+      enable()
+      appStore._setRecentRepositoriesSortOrder(
+        RecentRepositoriesSortOrder.LastChange
+      )
+      await waitFor(() => !appStore['isRefreshingAllLastActivityDates'])
+
       assert.deepStrictEqual(recentIds(), [older.id, newer.id])
     })
 
