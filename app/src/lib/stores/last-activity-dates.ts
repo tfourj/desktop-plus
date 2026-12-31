@@ -2,14 +2,14 @@ import { Repository } from '../../models/repository'
 import { caseInsensitiveCompare, compareDescending } from '../compare'
 import * as LocalStorage from '../local-storage'
 
-const LastCommitDatesKey = 'repository-last-commit-dates'
+const LastActivityDatesKey = 'repository-last-commit-dates'
 
 /**
  * The ids of the repositories, mapped to the date (in seconds since the epoch)
  * of their newest commit when it was last checked.
  */
-export function getLastCommitDates(): ReadonlyMap<number, number> {
-  const stored = LocalStorage.getObject<unknown>(LastCommitDatesKey)
+export function getLastActivityDates(): ReadonlyMap<number, number> {
+  const stored = LocalStorage.getObject<unknown>(LastActivityDatesKey)
   const dates = new Map<number, number>()
 
   if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
@@ -30,15 +30,15 @@ export function getLastCommitDates(): ReadonlyMap<number, number> {
   return dates
 }
 
-export function setLastCommitDates(dates: ReadonlyMap<number, number>): void {
-  LocalStorage.setObject(LastCommitDatesKey, Object.fromEntries(dates))
+export function setLastActivityDates(dates: ReadonlyMap<number, number>): void {
+  LocalStorage.setObject(LastActivityDatesKey, Object.fromEntries(dates))
 }
 
 /**
  * Returns the ids of the repositories with the newest commits, newest first.
  * Missing and snoozed repositories, and those without a date, are left out.
  */
-export function getRepositoriesByLastCommit(
+export function getRepositoriesByLastActivity(
   repositories: ReadonlyArray<Repository>,
   dates: ReadonlyMap<number, number>,
   snoozedRepositories: ReadonlyMap<number, number>,

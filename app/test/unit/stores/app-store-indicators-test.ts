@@ -374,9 +374,9 @@ describe('AppStore repository indicators', () => {
       const { older, newer } = await setup(t)
 
       await appStore['refreshIndicatorForRepository'](newer, true)
-      await appStore['refreshAllLastCommitDates']()
+      await appStore['refreshAllLastActivityDates']()
 
-      assert.strictEqual(appStore['lastCommitDates'].size, 0)
+      assert.strictEqual(appStore['lastActivityDates'].size, 0)
       assert.deepStrictEqual(recentIds(), [older.id])
     })
 
@@ -400,7 +400,10 @@ describe('AppStore repository indicators', () => {
       const before = recentIds()
       await commitAt(newer, 1600000001)
       await appStore['refreshIndicatorForRepository'](newer, true)
-      assert.strictEqual(appStore['lastCommitDates'].get(newer.id), 1600000001)
+      assert.strictEqual(
+        appStore['lastActivityDates'].get(newer.id),
+        1600000001
+      )
       assert.strictEqual(recentIds(), before)
 
       await commitAt(older, 1700000000)
@@ -427,7 +430,7 @@ describe('AppStore repository indicators', () => {
       appStore['setRepositories']([older])
 
       assert.deepStrictEqual(recentIds(), [older.id])
-      assert.strictEqual(appStore['lastCommitDates'].has(newer.id), false)
+      assert.strictEqual(appStore['lastActivityDates'].has(newer.id), false)
     })
   })
 

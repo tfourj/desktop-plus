@@ -2,10 +2,10 @@ import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert'
 import { Repository } from '../../src/models/repository'
 import {
-  getLastCommitDates,
-  getRepositoriesByLastCommit,
-  setLastCommitDates,
-} from '../../src/lib/stores/last-commit-dates'
+  getLastActivityDates,
+  getRepositoriesByLastActivity,
+  setLastActivityDates,
+} from '../../src/lib/stores/last-activity-dates'
 
 const storageKey = 'repository-last-commit-dates'
 
@@ -16,7 +16,7 @@ const repository = (
   alias: string | null = null
 ) => new Repository(`/repositories/${name}`, id, null, missing, alias)
 
-describe('last commit dates', () => {
+describe('last activity dates', () => {
   afterEach(() => localStorage.removeItem(storageKey))
 
   it('restores the stored dates', () => {
@@ -24,20 +24,20 @@ describe('last commit dates', () => {
       [1, 100],
       [2, 200],
     ])
-    setLastCommitDates(dates)
-    assert.deepStrictEqual(getLastCommitDates(), dates)
+    setLastActivityDates(dates)
+    assert.deepStrictEqual(getLastActivityDates(), dates)
   })
 
   it('tolerates missing and corrupt stored data', () => {
-    assert.strictEqual(getLastCommitDates().size, 0)
+    assert.strictEqual(getLastActivityDates().size, 0)
 
     for (const value of ['{', 'null', '[1, 2]', '"text"', '3']) {
       localStorage.setItem(storageKey, value)
-      assert.strictEqual(getLastCommitDates().size, 0, value)
+      assert.strictEqual(getLastActivityDates().size, 0, value)
     }
 
     localStorage.setItem(storageKey, '{"1":100,"2":"200","x":300,"4":null}')
-    assert.deepStrictEqual(getLastCommitDates(), new Map([[1, 100]]))
+    assert.deepStrictEqual(getLastActivityDates(), new Map([[1, 100]]))
   })
 
   it('sorts by date descending and then by displayed name', () => {
@@ -55,7 +55,7 @@ describe('last commit dates', () => {
     ])
 
     assert.deepStrictEqual(
-      getRepositoriesByLastCommit(repositories, dates, new Map(), 10),
+      getRepositoriesByLastActivity(repositories, dates, new Map(), 10),
       [4, 3, 2, 1]
     )
   })
@@ -77,7 +77,7 @@ describe('last commit dates', () => {
       [6, 200],
     ])
     const get = (count: number) =>
-      getRepositoriesByLastCommit(
+      getRepositoriesByLastActivity(
         repositories,
         dates,
         new Map([[2, Infinity]]),
