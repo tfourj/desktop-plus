@@ -4,7 +4,11 @@ Unofficial build of [Desktop Plus](https://github.com/desktop-plus/desktop-plus)
 
 ## Changes
 
-- Sort the "Recent" repositories by last commit, in Settings > Appearance > Repository list
+In Settings > Appearance > Repository list:
+
+- Sort the "Recent" repositories by last commit
+- New: sort them by last commit or uncommitted change, whichever is newer
+- New: refresh the "Recent" repositories when opening the repository list
 
 ## Install
 
