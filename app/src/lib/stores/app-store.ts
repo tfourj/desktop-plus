@@ -705,6 +705,7 @@ const diffFontFamilyKey = 'diff-font-family'
 
 const recentRepositoriesCountKey: string = 'recent-repositories-count'
 const recentRepositoriesSortOrderKey = 'recent-repositories-sort-order'
+const refreshRecentRepositoriesOnOpenKey = 'refresh-recent-repositories-on-open'
 
 const shellKey = 'shell'
 
@@ -942,6 +943,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
   private recentRepositoriesCount: number = defaultRecentRepositoriesCount
   private recentRepositoriesSortOrder: RecentRepositoriesSortOrder =
     DEFAULT_RECENT_REPOSITORIES_SORT_ORDER
+  private refreshRecentRepositoriesOnOpen = false
   private selectedDiffFontFamily = defaultDiffFontFamily
   private titleBarStyle: TitleBarStyle = __WIN32__ ? 'custom' : 'native'
   private showRecentRepositories: boolean = true
@@ -1699,6 +1701,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
       showChangedFileCount: this.showChangedFileCount,
       recentRepositoriesCount: this.recentRepositoriesCount,
       recentRepositoriesSortOrder: this.recentRepositoriesSortOrder,
+      refreshRecentRepositoriesOnOpen: this.refreshRecentRepositoriesOnOpen,
       selectedDiffFontSize: this.selectedDiffFontSize,
       selectedDiffFontFamily: this.selectedDiffFontFamily,
       titleBarStyle: this.titleBarStyle,
@@ -3548,6 +3551,10 @@ export class AppStore extends TypedBaseStore<IAppState> {
     this.recentRepositoriesSortOrder =
       getEnum(recentRepositoriesSortOrderKey, RecentRepositoriesSortOrder) ??
       DEFAULT_RECENT_REPOSITORIES_SORT_ORDER
+    this.refreshRecentRepositoriesOnOpen = getBoolean(
+      refreshRecentRepositoriesOnOpenKey,
+      false
+    )
     this.lastActivityDates = getLastActivityDates()
     this.pruneLastActivityDates()
     this.updateDisplayedRecentRepositories()
@@ -6188,6 +6195,15 @@ export class AppStore extends TypedBaseStore<IAppState> {
         isRepositoryAffectedByAssistedCommit(this.selectedRepository.path))
     ) {
       return
+    }
+
+    if (
+      foldout.type === FoldoutType.Repository &&
+      this.currentFoldout?.type !== FoldoutType.Repository &&
+      this.refreshRecentRepositoriesOnOpen
+    ) {
+      // Not awaited to avoid delaying the list
+      this.refreshAllLastActivityDates()
     }
 
     this.currentFoldout = foldout
@@ -13065,6 +13081,15 @@ export class AppStore extends TypedBaseStore<IAppState> {
       this.updateVisibleRecentRepositories()
       this.emitUpdate()
     }
+
+    return Promise.resolve()
+  }
+
+  /** Set whether opening the repository list refreshes the "Recent" group. */
+  public _setRefreshRecentRepositoriesOnOpen(refresh: boolean) {
+    this.refreshRecentRepositoriesOnOpen = refresh
+    setBoolean(refreshRecentRepositoriesOnOpenKey, refresh)
+    this.emitUpdate()
 
     return Promise.resolve()
   }

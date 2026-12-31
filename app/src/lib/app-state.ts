@@ -381,6 +381,9 @@ export interface IAppState {
   /** How the recent repositories in the repository list are chosen and sorted */
   readonly recentRepositoriesSortOrder: RecentRepositoriesSortOrder
 
+  /** Whether to refresh the recent repositories when opening the repository list */
+  readonly refreshRecentRepositoriesOnOpen: boolean
+
   /** The selected font size preference for text diffs */
   readonly selectedDiffFontSize: number
 

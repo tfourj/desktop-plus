@@ -20,6 +20,7 @@ describe('AppStore repository indicators', () => {
   // Loaded after mocking because Repository transitively imports main-process-proxy
   let Repository: typeof import('../../../src/models/repository').Repository
   let CloningRepository: typeof import('../../../src/models/cloning-repository').CloningRepository
+  let FoldoutType: typeof import('../../../src/lib/app-state').FoldoutType
   let RepositorySectionTab: typeof import('../../../src/lib/app-state').RepositorySectionTab
   let createStatus: typeof import('../../helpers/changes-state-helper').createStatus
 
@@ -40,7 +41,9 @@ describe('AppStore repository indicators', () => {
     ;({ CloningRepository } = await import(
       '../../../src/models/cloning-repository'
     ))
-    ;({ RepositorySectionTab } = await import('../../../src/lib/app-state'))
+    ;({ FoldoutType, RepositorySectionTab } = await import(
+      '../../../src/lib/app-state'
+    ))
     ;({ createStatus } = await import('../../helpers/changes-state-helper'))
     const { AppStore } = await import('../../../src/lib/stores/app-store')
     const { AliveStore } = await import('../../../src/lib/stores/alive-store')
@@ -454,6 +457,30 @@ describe('AppStore repository indicators', () => {
       )
       await waitFor(() => !appStore['isRefreshingAllLastActivityDates'])
 
+      assert.deepStrictEqual(recentIds(), [older.id, newer.id])
+    })
+
+    it('refreshes when opening the repository list only if enabled', async t => {
+      const { older, newer } = await setup(t)
+      const open = async () => {
+        await appStore._closeFoldout(FoldoutType.Repository)
+        await appStore._showFoldout({ type: FoldoutType.Repository })
+        await waitFor(() => !appStore['isRefreshingAllLastActivityDates'])
+      }
+      t.after(async () => {
+        await appStore._setRefreshRecentRepositoriesOnOpen(false)
+        await appStore._closeFoldout(FoldoutType.Repository)
+      })
+      await enable()
+      await waitFor(() => recentIds().length === 2)
+      await waitFor(() => !appStore['isRefreshingAllLastActivityDates'])
+      await commitAt(older, 1700000000)
+
+      await open()
+      assert.deepStrictEqual(recentIds(), [newer.id, older.id])
+
+      await appStore._setRefreshRecentRepositoriesOnOpen(true)
+      await open()
       assert.deepStrictEqual(recentIds(), [older.id, newer.id])
     })
 
