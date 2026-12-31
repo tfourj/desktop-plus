@@ -94,7 +94,7 @@ describe('Appearance preferences', () => {
     )
     assert.deepStrictEqual(
       [...sortOrder.options].map(option => option.text),
-      ['Default', 'Last commit']
+      ['Default', 'Last commit', 'Last commit or uncommitted change']
     )
     assert.strictEqual(sortOrder.value, RecentRepositoriesSortOrder.Default)
 

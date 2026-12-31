@@ -517,6 +517,9 @@ export class Appearance extends React.Component<
           <option value={RecentRepositoriesSortOrder.LastCommit}>
             Last commit
           </option>
+          <option value={RecentRepositoriesSortOrder.LastChange}>
+            Last commit or uncommitted change
+          </option>
         </Select>
         <Select
           label="Show current branch name next to repository name"
