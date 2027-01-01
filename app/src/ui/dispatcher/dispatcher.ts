@@ -2771,6 +2771,14 @@ export class Dispatcher {
   }
 
   /**
+   * Sets an additional external program to offer for opening repositories, or
+   * null to not offer any.
+   */
+  public setSecondaryExternalEditor(editor: string | null): Promise<void> {
+    return this.appStore._setSecondaryExternalEditor(editor)
+  }
+
+  /**
    * Sets the user's preferred shell.
    */
   public setShell(shell: Shell): Promise<void> {

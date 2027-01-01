@@ -680,6 +680,7 @@ const confirmWorktreeRemovalKey: string = 'confirmWorktreeRemoval'
 const uncommittedChangesStrategyKey = 'uncommittedChangesStrategyKind'
 
 const externalEditorKey: string = 'externalEditor'
+const secondaryExternalEditorKey = 'secondary-external-editor'
 
 const imageDiffTypeDefault = ImageDiffType.TwoUp
 const imageDiffTypeKey = 'image-diff-type'
@@ -914,6 +915,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
   private uncommittedChangesStrategy = defaultUncommittedChangesStrategy
 
   private selectedExternalEditor: string | null = null
+  private secondaryExternalEditor: string | null = null
 
   private resolvedExternalEditor: string | null = null
 
@@ -1679,6 +1681,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
       askForConfirmationOnWorktreeRemoval: this.confirmWorktreeRemoval,
       uncommittedChangesStrategy: this.uncommittedChangesStrategy,
       selectedExternalEditor: this.selectedExternalEditor,
+      secondaryExternalEditor: this.secondaryExternalEditor,
       imageDiffType: this.imageDiffType,
       hideWhitespaceInChangesDiff: this.hideWhitespaceInChangesDiff,
       hideWhitespaceInHistoryDiff: this.hideWhitespaceInHistoryDiff,
@@ -3671,6 +3674,8 @@ export class AppStore extends TypedBaseStore<IAppState> {
       await this.lookupSelectedExternalEditor()
     ).catch(e => log.error('Failed resolving current editor at startup', e))
 
+    this.secondaryExternalEditor = await this.lookupSecondaryExternalEditor()
+
     const shellValue = localStorage.getItem(shellKey)
     this.selectedShell = shellValue ? parseShell(shellValue) : DefaultShell
 
@@ -4032,6 +4037,17 @@ export class AppStore extends TypedBaseStore<IAppState> {
     return null
   }
 
+  private async lookupSecondaryExternalEditor(): Promise<string | null> {
+    const value = localStorage.getItem(secondaryExternalEditorKey)
+    if (value === null) {
+      return null
+    }
+
+    // ensure editor is still installed
+    const editors = await getAvailableEditors()
+    return editors.some(found => found.editor === value) ? value : null
+  }
+
   /**
    * Update menu labels for the selected repository.
    *
@@ -4090,6 +4106,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
     const labels: MenuLabelsEvent = {
       selectedShell: useCustomShell ? null : selectedShell,
       selectedExternalEditor: useCustomEditor ? null : selectedExternalEditor,
+      secondaryExternalEditor: this.secondaryExternalEditor,
       askForConfirmationOnRepositoryRemoval,
       askForConfirmationOnForcePush,
       gitHubRepositoryType: isGitHub
@@ -11263,6 +11280,19 @@ export class AppStore extends TypedBaseStore<IAppState> {
 
     this.updateMenuLabelsForSelectedRepository()
     return promise
+  }
+
+  public _setSecondaryExternalEditor(editor: string | null): Promise<void> {
+    this.secondaryExternalEditor = editor
+    if (editor === null) {
+      localStorage.removeItem(secondaryExternalEditorKey)
+    } else {
+      localStorage.setItem(secondaryExternalEditorKey, editor)
+    }
+    this.emitUpdate()
+
+    this.updateMenuLabelsForSelectedRepository()
+    return Promise.resolve()
   }
 
   public _setShell(shell: Shell): Promise<void> {

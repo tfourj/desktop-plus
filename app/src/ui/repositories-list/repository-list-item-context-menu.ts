@@ -24,6 +24,7 @@ interface IRepositoryListItemContextMenuConfig {
   repository: Repositoryish
   shellLabel: string | undefined
   externalEditorLabel: string | undefined
+  secondaryExternalEditor: string | null
   askForConfirmationOnRemoveRepository: boolean
   /** The signed-in accounts. */
   accounts: ReadonlyArray<Account>
@@ -32,6 +33,7 @@ interface IRepositoryListItemContextMenuConfig {
   onOpenInShell: (repository: Repositoryish, path?: string) => void
   onShowRepository: (repository: Repositoryish, path?: string) => void
   onOpenInExternalEditor: (repository: Repositoryish, path?: string) => void
+  onOpenInSecondaryEditor: (repository: Repositoryish, path?: string) => void
   onRemoveRepository: (repository: Repositoryish) => void
   onSnoozeRepository: (repository: Repository) => void
   onChangeRepositoryAlias: (repository: Repository) => void
@@ -54,6 +56,16 @@ interface IRepositoryListItemContextMenuConfig {
   onChangeRepositoryAccount: (repository: Repository, login: string) => void
   onShowRepositorySettings: (repository: Repository) => void
 }
+
+/** The second editor is left out if it's the same as the repository's editor */
+const shouldShowSecondaryEditor = (
+  config: Pick<
+    IRepositoryListItemContextMenuConfig,
+    'externalEditorLabel' | 'secondaryExternalEditor'
+  >
+) =>
+  config.secondaryExternalEditor !== null &&
+  config.secondaryExternalEditor !== config.externalEditorLabel
 
 export const generateRepositoryListContextMenu = (
   config: IRepositoryListItemContextMenuConfig
@@ -123,6 +135,13 @@ export const generateRepositoryListContextMenu = (
         config.onOpenInExternalEditor(repository, config.worktreePath),
       enabled: !missing,
     },
+    {
+      label: `Open in ${config.secondaryExternalEditor}`,
+      hidden: !shouldShowSecondaryEditor(config),
+      action: () =>
+        config.onOpenInSecondaryEditor(repository, config.worktreePath),
+      enabled: !missing,
+    },
     { type: 'separator' },
     ...(repository instanceof Repository
       ? [
@@ -146,6 +165,7 @@ interface IWorktreeListItemContextMenuConfig {
   worktree: WorktreeEntry
   shellLabel: string | undefined
   externalEditorLabel: string | undefined
+  secondaryExternalEditor: string | null
   onCreateWorktree: (repository: Repository) => void
   onRenameWorktree: (repository: Repository, worktreePath: string) => void
   onDeleteWorktree: (repository: Repository, worktreePath: string) => void
@@ -154,6 +174,7 @@ interface IWorktreeListItemContextMenuConfig {
   onOpenInShell: (repository: Repositoryish, path?: string) => void
   onShowRepository: (repository: Repositoryish, path?: string) => void
   onOpenInExternalEditor: (repository: Repositoryish, path?: string) => void
+  onOpenInSecondaryEditor: (repository: Repositoryish, path?: string) => void
   onCopyWorktreePath: (path: string) => void
 }
 
@@ -218,6 +239,11 @@ export const generateWorktreeListItemContextMenu = (
       label: openInExternalEditor,
       hidden: config.externalEditorLabel === SystemDefaultProgramLabel,
       action: () => config.onOpenInExternalEditor(repository, path),
+    },
+    {
+      label: `Open in ${config.secondaryExternalEditor}`,
+      hidden: !shouldShowSecondaryEditor(config),
+      action: () => config.onOpenInSecondaryEditor(repository, path),
     },
     { type: 'separator' },
     {

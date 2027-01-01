@@ -206,11 +206,34 @@ describe('main-process menu', () => {
     const baseParams: MenuLabelsEvent = {
       selectedShell: null,
       selectedExternalEditor: null,
+      secondaryExternalEditor: null,
       askForConfirmationOnForcePush: false,
       askForConfirmationOnRepositoryRemoval: false,
       gitHubRepositoryType: null,
       gitHubRepositoryEndpoint: null,
     }
+
+    it('only shows the second editor if it differs from the first one', () => {
+      const getItem = (first: string | null, second: string | null) => {
+        const template = buildDefaultMenuTemplate({
+          ...baseParams,
+          selectedExternalEditor: first,
+          secondaryExternalEditor: second,
+        })
+        const repository = template.find(item => item.id === 'repository')
+        assert.ok(Array.isArray(repository?.submenu))
+        return repository.submenu.find(
+          item => item.id === 'open-secondary-external-editor'
+        )
+      }
+
+      assert.strictEqual(getItem('Visual Studio Code', null)?.visible, false)
+      assert.strictEqual(getItem('Xcode', 'Xcode')?.visible, false)
+
+      const item = getItem('Visual Studio Code', 'Xcode')
+      assert.strictEqual(item?.visible, true)
+      assert.strictEqual(item?.label, 'Open in Xcode')
+    })
 
     it('provides Copilot handoff without replacing the editor command', () => {
       const template = buildDefaultMenuTemplate(baseParams)

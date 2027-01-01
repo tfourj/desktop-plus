@@ -136,6 +136,7 @@ const allMenuIds: ReadonlyArray<MenuIDs> = [
   'show-repository-settings',
   'manage-remotes',
   'open-external-editor',
+  'open-secondary-external-editor',
   'open-in-copilot-app',
   'open-with-external-editor',
   'remove-repository',
@@ -264,6 +265,7 @@ function getRepositoryMenuBuilder(state: IAppState): MenuStateBuilder {
     'show-branches-list',
     'show-worktrees-list',
     'open-external-editor',
+    'open-secondary-external-editor',
     'open-in-copilot-app',
     'open-with-external-editor',
     'compare-to-branch',
@@ -366,6 +368,7 @@ function getRepositoryMenuBuilder(state: IAppState): MenuStateBuilder {
       selectedState.type === SelectionType.MissingRepository
     ) {
       menuStateBuilder.disable('open-external-editor')
+      menuStateBuilder.disable('open-secondary-external-editor')
       menuStateBuilder.disable('open-with-external-editor')
     }
   } else {

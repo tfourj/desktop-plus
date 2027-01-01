@@ -30,6 +30,7 @@ export type MenuIDs =
   | 'show-repository-settings'
   | 'manage-remotes'
   | 'open-external-editor'
+  | 'open-secondary-external-editor'
   | 'open-in-copilot-app'
   | 'open-with-external-editor'
   | 'remove-repository'

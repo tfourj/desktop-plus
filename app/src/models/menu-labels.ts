@@ -19,6 +19,12 @@ export type MenuLabelsEvent = {
   readonly selectedExternalEditor: string | null
 
   /**
+   * Specify the user's second editor to display in the menu, or `null` to hide
+   * its menu item.
+   */
+  readonly secondaryExternalEditor: string | null
+
+  /**
    * Has the use enabled "Show confirmation dialog before force pushing"?
    */
   readonly askForConfirmationOnForcePush: boolean

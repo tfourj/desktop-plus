@@ -77,6 +77,8 @@ function props(
     onViewOnGitHub: () => {},
     onOpenInShell: () => {},
     onOpenInExternalEditor: () => {},
+    onOpenInSecondaryEditor: () => {},
+    secondaryExternalEditor: null,
     onFilterTextChanged: () => {},
     filterText: '',
     onChangeRepositoryAccount: () => {},

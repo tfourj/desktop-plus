@@ -26,6 +26,7 @@ const BranchPresetScriptDocumentationUrl =
 interface IIntegrationsPreferencesProps {
   readonly availableEditors: ReadonlyArray<string>
   readonly selectedExternalEditor: string | null
+  readonly secondaryExternalEditor: string | null
   readonly availableShells: ReadonlyArray<Shell>
   readonly selectedShell: Shell
   readonly useCustomEditor: boolean
@@ -37,6 +38,7 @@ interface IIntegrationsPreferencesProps {
   readonly copilotAppPathError?: string
   readonly branchPresetScript: ICustomIntegration
   readonly onSelectedEditorChanged: (editor: string) => void
+  readonly onSecondaryEditorChanged: (editor: string | null) => void
   readonly onSelectedShellChanged: (shell: Shell) => void
   readonly onUseCustomEditorChanged: (useCustomEditor: boolean) => void
   readonly onCustomEditorChanged: (customEditor: ICustomIntegration) => void
@@ -264,6 +266,36 @@ export class Integrations extends React.Component<
           {__DARWIN__ ? 'Configure Custom Editor…' : 'Configure custom editor…'}
         </option>
       </Select>
+    )
+  }
+
+  private onSecondaryEditorChanged = (
+    event: React.FormEvent<HTMLSelectElement>
+  ) => {
+    this.props.onSecondaryEditorChanged(event.currentTarget.value || null)
+  }
+
+  private renderSecondaryEditor() {
+    const { availableEditors, secondaryExternalEditor } = this.props
+    if (availableEditors.length === 0) {
+      return null
+    }
+
+    return (
+      <Row>
+        <Select
+          label={__DARWIN__ ? 'Second Editor' : 'Second editor'}
+          value={secondaryExternalEditor ?? ''}
+          onChange={this.onSecondaryEditorChanged}
+        >
+          <option value="">None</option>
+          {availableEditors.map(n => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </Select>
+      </Row>
     )
   }
 
@@ -525,6 +557,7 @@ export class Integrations extends React.Component<
           <Row>{this.renderExternalEditor()}</Row>
           {this.state.useCustomEditor && this.renderCustomExternalEditor()}
           {this.renderNoExternalEditorHint()}
+          {this.renderSecondaryEditor()}
         </fieldset>
         <fieldset className="advanced-section">
           <legend>
