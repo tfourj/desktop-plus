@@ -552,6 +552,7 @@ app.on('ready', () => {
     buildDefaultMenu({
       selectedShell: null,
       selectedExternalEditor: null,
+      secondaryExternalEditor: null,
       askForConfirmationOnRepositoryRemoval: false,
       askForConfirmationOnForcePush: false,
       gitHubRepositoryType: null,

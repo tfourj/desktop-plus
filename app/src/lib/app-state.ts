@@ -288,6 +288,9 @@ export interface IAppState {
   /** The external editor to use when opening repositories */
   readonly selectedExternalEditor: string | null
 
+  /** An additional external editor to offer for opening repositories, if any */
+  readonly secondaryExternalEditor: string | null
+
   /** Whether or not the app should use Windows' OpenSSH client */
   readonly useWindowsOpenSSH: boolean
 
