@@ -598,6 +598,8 @@ export class App extends React.Component<IAppProps, IAppState> {
         return uninstallWindowsCLI()
       case 'open-external-editor':
         return this.openCurrentRepositoryInExternalEditor()
+      case 'open-secondary-external-editor':
+        return this.openCurrentRepositoryInSecondaryEditor()
       case 'open-in-copilot-app':
         if (__LINUX__) {
           return
@@ -1623,6 +1625,13 @@ export class App extends React.Component<IAppProps, IAppState> {
     }
 
     this.openInExternalEditor(repository)
+  }
+
+  private openCurrentRepositoryInSecondaryEditor() {
+    const repository = this.getRepository()
+    if (repository) {
+      this.openInSecondaryEditor(repository)
+    }
   }
 
   /**
@@ -3882,6 +3891,8 @@ export class App extends React.Component<IAppProps, IAppState> {
         onShowRepository={this.showRepository}
         onOpenInExternalEditor={this.openInExternalEditor}
         externalEditorLabel={this.defaultExternalEditorLabel}
+        onOpenInSecondaryEditor={this.openInSecondaryEditor}
+        secondaryExternalEditor={this.state.secondaryExternalEditor}
         shellLabel={useCustomShell ? undefined : selectedShell}
         accounts={this.state.accounts}
         onChangeRepositoryAccount={this.changeRepositoryAccount}
@@ -4037,6 +4048,21 @@ export class App extends React.Component<IAppProps, IAppState> {
     this.props.dispatcher.openInExternalEditor(
       repository,
       path ?? repository.path
+    )
+  }
+
+  private openInSecondaryEditor = (
+    repository: Repository | CloningRepository,
+    path?: string
+  ) => {
+    if (!(repository instanceof Repository)) {
+      return
+    }
+
+    this.props.dispatcher.openInSelectedExternalEditor(
+      path ?? repository.path,
+      this.state.secondaryExternalEditor,
+      null
     )
   }
 
@@ -4249,6 +4275,8 @@ export class App extends React.Component<IAppProps, IAppState> {
       onShowRepository: this.showRepository,
       onOpenInShell: this.openInShell,
       onOpenInExternalEditor: this.openInExternalEditor,
+      secondaryExternalEditor: this.state.secondaryExternalEditor,
+      onOpenInSecondaryEditor: this.openInSecondaryEditor,
       askForConfirmationOnRemoveRepository:
         this.state.askForConfirmationOnRepositoryRemoval,
       accounts: this.state.accounts,

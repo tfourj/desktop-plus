@@ -89,7 +89,8 @@ const getMenu = (
   repo: Repositoryish,
   accounts: ReadonlyArray<Account> = [],
   onChangeRepositoryAccount = (_r: Repository, _l: string) => {},
-  onShowRepositorySettings = (_r: Repository) => {}
+  onShowRepositorySettings = (_r: Repository) => {},
+  editors: Partial<Parameters<typeof generateRepositoryListContextMenu>[0]> = {}
 ) =>
   generateRepositoryListContextMenu({
     repository: repo,
@@ -103,6 +104,8 @@ const getMenu = (
     onOpenInShell: () => {},
     onShowRepository: () => {},
     onOpenInExternalEditor: () => {},
+    secondaryExternalEditor: null,
+    onOpenInSecondaryEditor: () => {},
     onRemoveRepository: () => {},
     onChangeRepositoryAlias: () => {},
     onRemoveRepositoryAlias: () => {},
@@ -112,6 +115,7 @@ const getMenu = (
     groupNames: [],
     onAssignRepositoryGroupName: () => {},
     onCopyRepoPath: () => {},
+    ...editors,
   })
 
 const getAccountMenu = (
@@ -129,6 +133,44 @@ const describeItems = (menu: IMenuItem | undefined) =>
     checked,
     enabled,
   }))
+
+describe('repository list context menu second editor', () => {
+  const getEditorItems = (
+    externalEditorLabel: string,
+    secondaryExternalEditor: string | null,
+    onOpenInSecondaryEditor = (_r: Repositoryish, _p?: string) => {}
+  ) =>
+    getMenu(repository(null), [], undefined, undefined, {
+      externalEditorLabel,
+      secondaryExternalEditor,
+      onOpenInSecondaryEditor,
+      worktreePath: '/worktree',
+    }).filter(
+      item =>
+        !item.hidden &&
+        (item.label === `Open in ${externalEditorLabel}` ||
+          item.label === `Open in ${secondaryExternalEditor}`)
+    )
+
+  it('offers both editors and opens the given path in the second one', () => {
+    const opened: Array<string | undefined> = []
+    const items = getEditorItems('Visual Studio Code', 'Xcode', (_r, path) =>
+      opened.push(path)
+    )
+    assert.deepStrictEqual(
+      items.map(item => item.label),
+      ['Open in Visual Studio Code', 'Open in Xcode']
+    )
+
+    items[1].action?.()
+    assert.deepStrictEqual(opened, ['/worktree'])
+  })
+
+  it('only offers one if there is no second editor or both are the same', () => {
+    assert.strictEqual(getEditorItems('Xcode', null).length, 1)
+    assert.strictEqual(getEditorItems('Xcode', 'Xcode').length, 1)
+  })
+})
 
 describe('repository list context menu Account submenu', () => {
   it('lists eligible signed-in accounts on the repository host', () => {

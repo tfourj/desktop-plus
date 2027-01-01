@@ -117,6 +117,15 @@ interface IRepositoriesListProps {
   /** The current external editor selected by the user */
   readonly externalEditorLabel?: string
 
+  /** Called when the repository should be opened in the second editor */
+  readonly onOpenInSecondaryEditor: (
+    repository: Repositoryish,
+    path?: string
+  ) => void
+
+  /** The second external editor selected by the user, if any */
+  readonly secondaryExternalEditor: string | null
+
   /** The label for the user's preferred shell. */
   readonly shellLabel?: string
 
@@ -1213,6 +1222,8 @@ export class RepositoriesList extends React.Component<
           onOpenInShell: this.props.onOpenInShell,
           onShowRepository: this.props.onShowRepository,
           onOpenInExternalEditor: this.props.onOpenInExternalEditor,
+          secondaryExternalEditor: this.props.secondaryExternalEditor,
+          onOpenInSecondaryEditor: this.props.onOpenInSecondaryEditor,
           onCopyWorktreePath: path =>
             this.props.dispatcher.copyPathToClipboard(path),
         })
@@ -1232,6 +1243,8 @@ export class RepositoriesList extends React.Component<
       onOpenInNewWindow: this.props.onOpenInNewWindow,
       onOpenInShell: this.props.onOpenInShell,
       onOpenInExternalEditor: this.props.onOpenInExternalEditor,
+      secondaryExternalEditor: this.props.secondaryExternalEditor,
+      onOpenInSecondaryEditor: this.props.onOpenInSecondaryEditor,
       askForConfirmationOnRemoveRepository:
         this.props.askForConfirmationOnRemoveRepository,
       accounts: this.props.accounts,

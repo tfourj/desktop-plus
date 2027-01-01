@@ -41,6 +41,7 @@ export function buildDefaultMenu(params: MenuLabelsEvent): Electron.Menu {
 
 export function buildDefaultMenuTemplate({
   selectedExternalEditor,
+  secondaryExternalEditor,
   selectedShell,
   askForConfirmationOnForcePush,
   askForConfirmationOnRepositoryRemoval,
@@ -409,6 +410,17 @@ export function buildDefaultMenuTemplate({
         id: 'open-external-editor',
         accelerator: 'CmdOrCtrl+Shift+A',
         click: emit('open-external-editor'),
+      },
+      {
+        label: `Open in ${
+          secondaryExternalEditor ??
+          (__DARWIN__ ? 'Second Editor' : 'second editor')
+        }`,
+        id: 'open-secondary-external-editor',
+        visible:
+          secondaryExternalEditor !== null &&
+          secondaryExternalEditor !== selectedExternalEditor,
+        click: emit('open-secondary-external-editor'),
       },
       {
         label: __DARWIN__
