@@ -4,6 +4,9 @@ GitHub Desktop supports the user choosing an external program to open their
 local repositories, and this is available from the top-level **Repository** menu
 or when right-clicking on a repository in the sidebar.
 
+A second editor can be chosen in the **Integrations** settings to offer both in
+those menus.
+
 ### My favourite editor XYZ isn't supported!
 
 This is the checklist of things that it needs to support:
