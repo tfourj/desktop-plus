@@ -7,8 +7,12 @@ Unofficial build of [Desktop Plus](https://github.com/desktop-plus/desktop-plus)
 In Settings > Appearance > Repository list:
 
 - Sort the "Recent" repositories by last commit
-- New: sort them by last commit or uncommitted change, whichever is newer
-- New: refresh the "Recent" repositories when opening the repository list
+- Sort them by last commit or uncommitted change, whichever is newer
+- Refresh the "Recent" repositories when opening the repository list
+
+In Settings > Integrations:
+
+- New: choose a second editor, to open repositories in either one from the Repository menu or by right-clicking them
 
 ## Install
 
