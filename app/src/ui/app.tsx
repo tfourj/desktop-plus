@@ -2035,6 +2035,7 @@ export class App extends React.Component<IAppProps, IAppState> {
             }
             uncommittedChangesStrategy={this.state.uncommittedChangesStrategy}
             selectedExternalEditor={this.state.selectedExternalEditor}
+            secondaryExternalEditor={this.state.secondaryExternalEditor}
             useWindowsOpenSSH={this.state.useWindowsOpenSSH}
             showCommitLengthWarning={this.state.showCommitLengthWarning}
             showCommitAuthorInfo={this.state.showCommitAuthorInfo}

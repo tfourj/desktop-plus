@@ -121,6 +121,7 @@ interface IPreferencesProps {
   readonly confirmWorktreeRemoval: boolean
   readonly uncommittedChangesStrategy: UncommittedChangesStrategy
   readonly selectedExternalEditor: string | null
+  readonly secondaryExternalEditor: string | null
   readonly selectedShell: Shell
   readonly selectedTheme: ApplicationTheme
   readonly selectedTabSize: number
@@ -199,6 +200,7 @@ interface IPreferencesState {
   readonly copilotAppPathError?: string
   readonly branchPresetScript: ICustomIntegration
   readonly selectedExternalEditor: string | null
+  readonly secondaryExternalEditor: string | null
   readonly availableShells: ReadonlyArray<Shell>
   readonly selectedShell: Shell
   readonly titleBarStyle: TitleBarStyle
@@ -310,6 +312,7 @@ export class Preferences extends React.Component<
       confirmWorktreeRemoval: true,
       uncommittedChangesStrategy: defaultUncommittedChangesStrategy,
       selectedExternalEditor: this.props.selectedExternalEditor,
+      secondaryExternalEditor: this.props.secondaryExternalEditor,
       availableShells: [],
       selectedShell: this.props.selectedShell,
       titleBarStyle: this.props.titleBarStyle,
@@ -685,6 +688,8 @@ export class Preferences extends React.Component<
             availableEditors={this.state.availableEditors}
             selectedExternalEditor={this.state.selectedExternalEditor}
             onSelectedEditorChanged={this.onSelectedEditorChanged}
+            secondaryExternalEditor={this.state.secondaryExternalEditor}
+            onSecondaryEditorChanged={this.onSecondaryEditorChanged}
             availableShells={this.state.availableShells}
             selectedShell={this.state.selectedShell}
             useCustomEditor={this.state.useCustomEditor}
@@ -1077,6 +1082,12 @@ export class Preferences extends React.Component<
 
   private onSelectedEditorChanged = (editor: string) => {
     this.setState({ selectedExternalEditor: editor })
+  }
+
+  private onSecondaryEditorChanged = (
+    secondaryExternalEditor: string | null
+  ) => {
+    this.setState({ secondaryExternalEditor })
   }
 
   private onSelectedShellChanged = (shell: Shell) => {
@@ -1553,6 +1564,14 @@ export class Preferences extends React.Component<
 
     if (this.state.selectedExternalEditor) {
       await dispatcher.setExternalEditor(this.state.selectedExternalEditor)
+    }
+
+    if (
+      this.state.secondaryExternalEditor !== this.props.secondaryExternalEditor
+    ) {
+      await dispatcher.setSecondaryExternalEditor(
+        this.state.secondaryExternalEditor
+      )
     }
 
     await dispatcher.setShell(this.state.selectedShell)
