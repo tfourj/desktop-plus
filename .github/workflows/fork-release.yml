@@ -18,10 +18,10 @@ jobs:
       contents: read
     strategy:
       matrix:
-        os: [macos-15, windows-2022]
+        os: [macos-latest, windows-2022]
         arch: [x64, arm64]
         include:
-          - os: macos-15
+          - os: macos-latest
             name: macOS
           - os: windows-2022
             name: Windows
